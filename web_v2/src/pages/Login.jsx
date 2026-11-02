@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import useThemeFade from '../hooks/useThemeFade';
 import LoginBackground from '../components/login/LoginBackground';
 import LoginBrand from '../components/login/LoginBrand';
@@ -7,12 +8,22 @@ import LoginAuthenticatorCard from '../components/login/LoginAuthenticatorCard';
 import LoginFeatures from '../components/login/LoginFeatures';
 import LoginFooter from '../components/login/LoginFooter';
 import LoginThemeToggle from '../components/login/LoginThemeToggle';
+import { useAuth } from '../context/authContext';
 
-/** Page de connexion (statique, sans logique d'authentification). Clair et sombre, avec fondu au changement de thème. */
+/** Page de connexion connectée à l'API. Clair et sombre, avec fondu au changement de thème. */
 const Login = () => {
   const rootRef = useRef(null);
-  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const location = useLocation();
+  const { isAuthenticated, loading } = useAuth();
+  const [authenticatorData, setAuthenticatorData] = useState(null);
+
   useThemeFade(rootRef);
+
+  // Si l'utilisateur est déjà authentifié, redirection vers la page d'accueil ou la page demandée
+  if (!loading && isAuthenticated && authenticatorData?.stage !== 'setup') {
+    const destination = location.state?.from?.pathname || '/';
+    return <Navigate to={destination} replace />;
+  }
 
   return (
     <div ref={rootRef} className="login-page relative isolate flex min-h-screen flex-col overflow-hidden text-[var(--text)]">
@@ -35,9 +46,18 @@ const Login = () => {
 
         <section className="mx-auto w-full max-w-[490px] space-y-8 lg:mx-0 lg:justify-self-end">
           <div className="flex justify-center lg:hidden"><LoginBrand /></div>
-          {isAuthenticating
-            ? <LoginAuthenticatorCard onBack={() => setIsAuthenticating(false)} />
-            : <LoginCard onContinue={() => setIsAuthenticating(true)} />}
+          {authenticatorData ? (
+            <LoginAuthenticatorCard
+              stage={authenticatorData.stage}
+              tempToken={authenticatorData.tempToken}
+              rememberMe={authenticatorData.rememberMe}
+              name={authenticatorData.name}
+              email={authenticatorData.email}
+              onBack={authenticatorData.stage === '2fa' ? () => setAuthenticatorData(null) : undefined}
+            />
+          ) : (
+            <LoginCard onRequire2fa={(data) => setAuthenticatorData(data)} />
+          )}
         </section>
       </main>
 

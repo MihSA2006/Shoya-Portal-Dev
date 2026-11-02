@@ -8,6 +8,7 @@
   --role-lead: #5b9dff;
   --role-dev: #14e08c;
   --role-doc: #b17cff;
+  --role-reader: #94a3b8;
   --danger: #ff5a5f;
 
 
@@ -56,6 +57,7 @@
   --role-lead: #1d4ed8;
   --role-dev: #047857;
   --role-doc: #7e22ce;
+  --role-reader: #475569;
   --danger: #dc2626;
 
   --bg: #eef3f1;
@@ -89,6 +91,7 @@
 [data-tone="lead"]   { --tone: var(--role-lead); }
 [data-tone="dev"]    { --tone: var(--role-dev); }
 [data-tone="doc"]    { --tone: var(--role-doc); }
+[data-tone="reader"] { --tone: var(--role-reader); }
 [data-tone="danger"] { --tone: var(--danger); }
 [data-tone="cyan"] { --tone: var(--cyan); }
 [data-tone="muted"] { --tone: var(--text-muted); }

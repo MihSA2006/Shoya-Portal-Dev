@@ -2,7 +2,7 @@ import LoginForm from './LoginForm';
 import LoginMark from './LoginMark';
 
 /** Carte en verre aux coins biseautés (le cadre est dessiné en CSS : .login-card). */
-const LoginCard = ({ onContinue }) => (
+const LoginCard = ({ onRequire2fa }) => (
   <div className="login-card-wrap w-full">
     <div className="login-card">
       <span aria-hidden="true" className="chamfer-ring pointer-events-none absolute inset-3.5" />
@@ -15,7 +15,7 @@ const LoginCard = ({ onContinue }) => (
         </header>
 
         <div className="animate-enter" style={{ animationDelay: '90ms' }}>
-          <LoginForm onContinue={onContinue} />
+          <LoginForm onRequire2fa={onRequire2fa} />
         </div>
 
         <footer className="pt-2 text-center">

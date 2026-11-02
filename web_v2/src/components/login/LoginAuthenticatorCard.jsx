@@ -1,112 +1,195 @@
-import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
 import LoginField from './LoginField';
 import LoginMark from './LoginMark';
+import { useAuth } from '../../context/authContext';
 
-const QR_SIZE = 21;
+/** Étape de validation de l'authentification à deux facteurs connectée à l'API. */
+const LoginAuthenticatorCard = ({ stage, tempToken, rememberMe = true, name, email, onBack }) => {
+  const { setup2fa, enable2fa, verify2fa } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isSetup = stage === 'setup';
 
-const isFinderModule = (x, y) => {
-  const inTopLeft = x < 7 && y < 7;
-  const inTopRight = x >= 14 && y < 7;
-  const inBottomLeft = x < 7 && y >= 14;
+  const [code, setCode] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [setupLoading, setSetupLoading] = useState(isSetup);
+  const setupStarted = useRef(false);
 
-  if (!inTopLeft && !inTopRight && !inBottomLeft) return null;
+  const loadSetup = useCallback(async () => {
+    setSetupLoading(true);
+    setError('');
+    try {
+      const setup = await setup2fa();
+      setQrDataUrl(setup.qrDataUrl);
+    } catch (err) {
+      setError(err.message || 'Impossible de préparer le code QR.');
+    } finally {
+      setSetupLoading(false);
+    }
+  }, [setup2fa]);
 
-  const localX = inTopRight ? x - 14 : x;
-  const localY = inBottomLeft ? y - 14 : y;
-  return localX === 0 || localX === 6 || localY === 0 || localY === 6
-    || (localX >= 2 && localX <= 4 && localY >= 2 && localY <= 4);
-};
+  useEffect(() => {
+    if (!isSetup || setupStarted.current) return;
+    setupStarted.current = true;
+    loadSetup();
+  }, [isSetup, loadSetup]);
 
-const LoginQrCode = () => (
-  <svg
-    viewBox={`-2 -2 ${QR_SIZE + 4} ${QR_SIZE + 4}`}
-    role="img"
-    aria-label="Code QR de configuration Google Authenticator"
-    className="h-44 w-44 rounded-sm bg-white p-2"
-  >
-    <rect x="0" y="0" width={QR_SIZE} height={QR_SIZE} fill="white" />
-    {Array.from({ length: QR_SIZE }, (_, y) => (
-      Array.from({ length: QR_SIZE }, (_, x) => {
-        const finderModule = isFinderModule(x, y);
-        const isDark = finderModule ?? ((x * 7 + y * 11 + x * y) % 5 < 2);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError('');
 
-        return isDark
-          ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#10251d" />
-          : null;
-      })
-    ))}
-  </svg>
-);
+    const cleanCode = code.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setError('Veuillez saisir le code de validation à 6 chiffres.');
+      return;
+    }
 
-/** Étape statique de configuration de l'authentification à deux facteurs. */
-const LoginAuthenticatorCard = ({ onBack }) => (
-  <div className="login-card-wrap w-full">
-    <div className="login-card">
-      <span aria-hidden="true" className="chamfer-ring pointer-events-none absolute inset-3.5" />
+    setLoading(true);
+    try {
+      if (isSetup) {
+        await enable2fa(cleanCode);
+      } else {
+        await verify2fa(tempToken, cleanCode, rememberMe);
+      }
+      const destination = location.state?.from?.pathname || '/';
+      navigate(destination, { replace: true });
+    } catch (err) {
+      setError(err.message || 'Code de vérification incorrect ou expiré.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      <div className="relative space-y-7 px-7 pb-8 pt-10 sm:px-10 sm:pb-9 sm:pt-12">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm text-[var(--text-soft)] transition-colors hover:text-[var(--accent)]"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Retour
-        </button>
+  return (
+    <div className="login-card-wrap w-full">
+      <div className="login-card">
+        <span aria-hidden="true" className="chamfer-ring pointer-events-none absolute inset-3.5" />
 
-        <header className="animate-enter space-y-3 text-center">
-          <div className="flex justify-center"><LoginMark size={50} /></div>
-          <h1 className="font-display text-2xl font-medium sm:text-3xl">Activez la double authentification</h1>
-          <p className="text-sm text-[var(--text-soft)]">
-            Bonjour Harena. Pour protéger le code et les données de Shoya, chaque compte utilise un code temporaire en plus du mot de passe.
-          </p>
-        </header>
+        <div className="relative space-y-7 px-7 pb-8 pt-10 sm:px-10 sm:pb-9 sm:pt-12">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              disabled={loading}
+              className="inline-flex items-center gap-2 text-sm text-[var(--text-soft)] transition-colors hover:text-[var(--accent)] disabled:opacity-50"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Retour
+            </button>
+          )}
 
-        <ol className="animate-enter list-inside list-decimal space-y-2 text-sm text-[var(--text-soft)]" style={{ animationDelay: '45ms' }}>
-          <li>Installez Google Authenticator, Microsoft Authenticator ou Authy sur votre téléphone.</li>
-          <li>Scannez ce QR code avec l’application.</li>
-          <li>Saisissez le code à 6 chiffres affiché.</li>
-        </ol>
+          <header className="animate-enter space-y-3 text-center">
+            <div className="flex justify-center"><LoginMark size={50} /></div>
+            <h1 className="font-display text-2xl font-medium sm:text-3xl">
+              {isSetup ? 'Activez la double authentification' : 'Validation en deux étapes'}
+            </h1>
+            <p className="text-sm text-[var(--text-soft)]">
+              {isSetup
+                ? `Bonjour ${name || 'et bienvenue'}. Pour protéger le code et les données de Shoya, chaque compte utilise un code temporaire en plus du mot de passe.`
+                : email ? `Compte : ${email}` : 'Saisissez le code temporaire affiché dans votre application d’authentification.'}
+            </p>
+          </header>
 
-        <div className="space-y-3 text-center">
-          <p className="text-sm text-[var(--text-soft)]">Scannez ce code avec votre application d’authentification</p>
-          <div className="animate-enter flex justify-center" style={{ animationDelay: '90ms' }}>
-            <div className="border border-[var(--login-field-line)] bg-white p-2 shadow-lg">
-              <LoginQrCode />
+          {isSetup ? (
+            <>
+              <ol className="animate-enter list-inside list-decimal space-y-2 text-sm text-[var(--text-soft)]" style={{ animationDelay: '45ms' }}>
+                <li>Installez Google Authenticator, Microsoft Authenticator ou Authy sur votre téléphone.</li>
+                <li>Scannez ce QR code avec l’application.</li>
+                <li>Saisissez le code à 6 chiffres affiché.</li>
+              </ol>
+
+              <div className="space-y-3 text-center">
+                <p className="text-sm text-[var(--text-soft)]">Scannez ce code avec votre application d’authentification</p>
+                <div className="animate-enter flex justify-center" style={{ animationDelay: '90ms' }}>
+                  {qrDataUrl ? (
+                    <div className="border border-[var(--login-field-line)] bg-white p-2 shadow-lg">
+                      <img src={qrDataUrl} alt="Code QR de configuration de la double authentification" className="h-44 w-44" />
+                    </div>
+                  ) : setupLoading ? (
+                    <Loader2 size={24} className="animate-spin text-[var(--accent)]" aria-label="Préparation du code QR" />
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-center text-sm text-[var(--text-soft)]">
+              Ouvrez Google Authenticator, Microsoft Authenticator ou Authy, puis saisissez le code affiché.
+            </p>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center gap-3 rounded border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400"
+            >
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{error}</span>
             </div>
-          </div>
+          )}
+
+          {isSetup && !qrDataUrl && !setupLoading && error && (
+            <button
+              type="button"
+              onClick={loadSetup}
+              className="w-full text-sm text-[var(--accent)] underline underline-offset-4 hover:opacity-80"
+            >
+              Réessayer de charger le code QR
+            </button>
+          )}
+
+          <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+            <LoginField
+              id="authenticator-code"
+              label="Code de validation à 6 chiffres"
+              icon={ShieldCheck}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              pattern="[0-9]{6}"
+              placeholder="000000"
+              className="text-center font-mono text-lg tracking-[0.45em]"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              disabled={loading || (isSetup && !qrDataUrl)}
+              required
+            />
+
+            <button
+              type="submit"
+              disabled={loading || (isSetup && !qrDataUrl)}
+              className="btn btn-primary relative !h-12 w-full text-base transition-opacity disabled:opacity-60"
+            >
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                {loading ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    {isSetup ? 'Activation en cours...' : 'Validation en cours...'}
+                  </>
+                ) : (
+                  isSetup ? 'Activer la double authentification' : 'Valider le code'
+                )}
+              </span>
+              {!loading && <ArrowRight size={19} className="absolute right-5" />}
+            </button>
+          </form>
+
+          <footer className="pt-1 text-center">
+            <svg viewBox="0 0 460 26" preserveAspectRatio="none" className="h-5 w-full" aria-hidden="true">
+              <path d="M0 24H78L106 3H354L382 24H460" fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke" style={{ stroke: 'var(--login-line)' }} />
+            </svg>
+            <p className="-mt-1 flex items-center justify-center gap-3 text-xs text-[var(--accent)]">
+              Sécurisé <span aria-hidden="true">·</span> Privé <span aria-hidden="true">·</span> Shoya Labs
+            </p>
+          </footer>
         </div>
-
-        <form className="space-y-5" onSubmit={(event) => event.preventDefault()}>
-          <LoginField
-            id="authenticator-code"
-            label="Code de validation à 6 chiffres"
-            icon={ShieldCheck}
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            pattern="[0-9]{6}"
-            placeholder="000000"
-          />
-
-          <button type="submit" className="btn btn-primary relative !h-12 w-full text-base">
-            <span className="relative z-10">Valider le code</span>
-            <ArrowRight size={19} className="absolute right-5" />
-          </button>
-        </form>
-
-        <footer className="pt-1 text-center">
-          <svg viewBox="0 0 460 26" preserveAspectRatio="none" className="h-5 w-full" aria-hidden="true">
-            <path d="M0 24H78L106 3H354L382 24H460" fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke" style={{ stroke: 'var(--login-line)' }} />
-          </svg>
-          <p className="-mt-1 flex items-center justify-center gap-3 text-xs text-[var(--accent)]">
-            Sécurisé <span aria-hidden="true">·</span> Privé <span aria-hidden="true">·</span> Shoya Labs
-          </p>
-        </footer>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default LoginAuthenticatorCard;

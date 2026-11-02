@@ -7,7 +7,7 @@ export default function NewAccountModal({ onClose, onCreate }) {
       <AccountForm
         submitLabel="Créer le compte"
         onCancel={onClose}
-        onSubmit={(values) => { onCreate(values); onClose(); }}
+        onSubmit={async (values) => { await onCreate(values); onClose(); }}
       />
     </Modal>
   );

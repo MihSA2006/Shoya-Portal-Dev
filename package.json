@@ -1,0 +1,30 @@
+{
+  "name": "shoya-dev-portal",
+  "private": true,
+  "description": "Portail Dev Shoya : documentation des API, suivi d'avancement et absences",
+  "scripts": {
+    "install:all": "npm --prefix api install && npm --prefix web install && npm --prefix web_v2 install",
+    "install:api": "npm --prefix api install",
+    "install:web": "npm --prefix web install",
+    "install:web_v2": "npm --prefix web_v2 install",
+
+    "dev:api": "npm --prefix api run start:dev",
+    "dev:web": "npm --prefix web run dev",
+    "dev:web_v2": "npm --prefix web_v2 run dev",
+
+    "build:api": "npm --prefix api run build",
+    "build:web": "npm --prefix web run build",
+    "build:web_v2": "npm --prefix web_v2 run build",
+    "build": "npm --prefix api run build && npm --prefix web run build && npm --prefix web_v2 run build",
+
+    "start": "npm --prefix api start",
+    "test": "npm --prefix api test",
+
+    "db:migrate": "npm --prefix api run prisma:migrate",
+    "db:deploy": "npm --prefix api run prisma:deploy",
+    "db:seed": "npm --prefix api run seed"
+  },
+  "dependencies": {
+    "@google/genai": "^2.28.0"
+  }
+}

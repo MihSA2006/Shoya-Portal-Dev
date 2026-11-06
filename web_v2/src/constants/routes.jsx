@@ -28,6 +28,7 @@ import AdminUsers from '../pages/administration/Users.jsx';
 import AdminProjects from '../pages/administration/Projects.jsx';
 import AdminAlertThresholds from '../pages/administration/AlertThresholds.jsx';
 import AdminAuditLog from '../pages/administration/AuditLog.jsx';
+import Permissions from '../pages/Permissions.jsx';
 
 const SUFFIX = 'Portal Dev Shoya';
 
@@ -51,6 +52,7 @@ export const PAGES = [
       { path: '/administration/projects', name: 'Projets', title: `Projets | ${SUFFIX}`, element: <AdminProjects /> },
       { path: '/administration/alert-thresholds', name: "Seuils d'alerte", title: `Seuils d'alerte | ${SUFFIX}`, element: <AdminAlertThresholds /> },
       { path: '/administration/audit-log', name: "Journal d'audit", title: `Journal d'audit | ${SUFFIX}`, element: <AdminAuditLog /> },
+      { path: '/administration/role-permission-management', name: "Gestion des rôles et autorisations", title: `Rôles & autorisations | ${SUFFIX}`, element: <Permissions /> },
     ],
   },
   { path: '/settings', name: 'Paramètres', title: `Paramètres | ${SUFFIX}`, icon: Settings, element: <SettingsPage /> },

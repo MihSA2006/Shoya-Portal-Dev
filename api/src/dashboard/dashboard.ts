@@ -162,14 +162,21 @@ export class DashboardController {
 
     // --- Personnes (pas de classement : voir et débloquer)
     const absentToday = await this.absences.absentOn();
-    const users = await this.prisma.user.findMany({ where: { active: true, role: { in: ['ADMIN', 'LEAD', 'DEV', 'DOC'] } }, orderBy: { name: 'asc' }, select: { id: true, name: true, role: true, githubLogin: true } });
+    const users = await this.prisma.user.findMany({
+      where: { active: true, role: { code: { in: ['ADMIN', 'LEAD', 'DEV', 'DOC'] } } },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, role: true, githubLogin: true },
+    });
     const activeTasks = await this.prisma.task.findMany({ where: { projectId: pf, status: { in: ['IN_DEV', 'IN_TEST', 'MERGED'] } }, select: { code: true, title: true, status: true, branch: true, prNumber: true, prUrl: true, assigneeId: true, lastActivity: true } });
     const lastActs = await this.prisma.activity.groupBy({ by: ['actorId'], _max: { createdAt: true }, where: { actorId: { not: null }, type: { not: { startsWith: 'audit.' } } } });
     const people = users.map((u) => {
       const t = activeTasks.filter((x) => x.assigneeId === u.id);
       const a = absentToday.get(u.id);
       return {
-        ...u,
+        id: u.id,
+        name: u.name,
+        role: u.role?.code ?? 'DEV',
+        githubLogin: u.githubLogin,
         tasks: t.map((x) => ({ code: x.code, title: x.title, status: x.status })),
         branches: t.filter((x) => x.branch).map((x) => x.branch),
         openPrs: t.filter((x) => x.status === 'IN_TEST' && x.prNumber).map((x) => ({ number: x.prNumber, url: x.prUrl, code: x.code })),

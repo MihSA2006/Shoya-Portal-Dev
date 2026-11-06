@@ -4,6 +4,7 @@ import { ActivityService } from '../activity/activity';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { day, found, int, need, oneOf, str } from '../common/http';
 import { AbsenceType } from '../generated/prisma/enums';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 
 const TYPES = Object.values(AbsenceType) as AbsenceType[];
 export const ABSENCE_LABEL: Record<AbsenceType, string> = { CONGE: 'Congé', MALADIE: 'Maladie', PERMISSION: 'Permission', AUTRE: 'Autre' };
@@ -126,6 +127,7 @@ export class AbsencesController {
 
   @Post(':id/review')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('absences.review', "Valider ou refuser une demande d'absence")
   @HttpCode(200)
   async review(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: { decision?: string; note?: string }) {
     const a = found(await this.prisma.absence.findUnique({ where: { id: int(id, 'id') }, include: { user: true } }), 'Absence');
@@ -162,6 +164,7 @@ export class AbsencesController {
   /** Historique exportable (CSV, ouverture directe dans Excel). */
   @Get('export')
   @Roles('ADMIN')
+  @RequirePermission('absences.export', "Exporter l'historique des absences")
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="absences.csv"')
   async export(@Query('year') year?: string) {

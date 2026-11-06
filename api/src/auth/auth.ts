@@ -28,14 +28,48 @@ export const require2fa = () => (process.env.REQUIRE_2FA ?? 'true') !== 'false';
 export class AuthService {
   constructor(private prisma: PrismaService, private jwt: JwtService, private activity: ActivityService) {}
 
-  publicUser(u: { id: number; email: string; name: string; role: string; twoFactorEnabled: boolean; githubLogin: string | null }) {
-    return { id: u.id, email: u.email, name: u.name, role: u.role, twoFactorEnabled: u.twoFactorEnabled, githubLogin: u.githubLogin, mustSetup2fa: require2fa() && !u.twoFactorEnabled };
+  publicUser(u: { id: number; email: string; name: string; role: string; twoFactorEnabled: boolean; githubLogin: string | null; permissions?: string[] }) {
+    return {
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      twoFactorEnabled: u.twoFactorEnabled,
+      githubLogin: u.githubLogin,
+      mustSetup2fa: require2fa() && !u.twoFactorEnabled,
+      permissions: u.permissions ?? [],
+    };
   }
 
   async session(userId: number) {
-    const u = await this.prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+    const u = await this.prisma.user.update({
+      where: { id: userId },
+      data: { lastLoginAt: new Date() },
+      include: { role: true },
+    });
     await this.activity.log({ type: 'audit.login', message: `${u.name} s'est connecté`, actorId: u.id });
-    return { token: await this.jwt.signAsync({ sub: u.id }), user: this.publicUser(u) };
+
+    // Charger les permissions du rôle de l'utilisateur depuis la base de données
+    let permissions: string[] = [];
+    if (u.roleId) {
+      const roleActions = await this.prisma.roleAction.findMany({
+        where: { roleId: u.roleId },
+        include: { action: true },
+      });
+      permissions = roleActions.map((ra) => ra.action.code);
+    }
+
+    const roleCode = u.role?.code ?? 'DEV';
+
+    const payload = {
+      sub: u.id,
+      email: u.email,
+      role: roleCode,
+      roleId: u.roleId,
+      permissions,
+    };
+
+    return { token: await this.jwt.signAsync(payload), user: this.publicUser({ ...u, role: roleCode, permissions }) };
   }
 }
 
@@ -86,8 +120,11 @@ export class AuthController {
   @AllowWithout2fa()
   @Get('me')
   async me(@CurrentUser() me: AuthUser) {
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: me.id } });
-    return this.auth.publicUser(u);
+    const u = await this.prisma.user.findUniqueOrThrow({
+      where: { id: me.id },
+      include: { role: true },
+    });
+    return this.auth.publicUser({ ...u, role: u.role?.code ?? me.role, permissions: me.permissions });
   }
 
   @AllowWithout2fa()
@@ -111,7 +148,7 @@ export class AuthController {
     need(authenticator.check(String(body.code ?? '').replace(/\s/g, ''), user.twoFactorSecret!), 'Code incorrect, vérifiez l\'heure de votre téléphone');
     const u = await this.prisma.user.update({ where: { id: me.id }, data: { twoFactorEnabled: true } });
     await this.activity.log({ type: 'audit.2fa_enabled', message: `${u.name} a activé la double authentification`, actorId: u.id });
-    return this.auth.publicUser(u);
+    return this.auth.publicUser({ ...u, role: me.role, permissions: me.permissions });
   }
 
   @AllowWithout2fa()

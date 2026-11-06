@@ -22,7 +22,7 @@ const EndpointFooter = ({ project, meta }) => {
   const synced = meta.openapiMinutes != null;
 
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-[var(--border)] pt-5">
+    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-[var(--border)] pt-5">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <Item icon={User} label="Développeur responsable">{meta.developer}</Item>
         <Item icon={CalendarDays} label="Dernière mise à jour">{formatDate(meta.updated)}</Item>

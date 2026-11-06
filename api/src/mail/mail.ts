@@ -38,9 +38,13 @@ export class DigestService {
     const absentNames = (await this.prisma.user.findMany({ where: { id: { in: [...absent.keys()] } }, select: { name: true } })).map((u) => u.name);
     const pending = await this.prisma.absence.count({ where: { status: 'PENDING' } });
     const url = process.env.APP_URL ?? 'http://localhost:5173';
-    const recipients = await this.prisma.user.findMany({ where: { active: true, role: { in: ['ADMIN', 'LEAD', 'DOC'] } } });
+    const recipients = await this.prisma.user.findMany({
+      where: { active: true, role: { code: { in: ['ADMIN', 'LEAD', 'DOC'] } } },
+      include: { role: true },
+    });
     for (const r of recipients) {
-      const mine = alerts.filter((a) => r.role === 'ADMIN' || (r.role === 'DOC' && /doc/i.test(a.to)) || (r.role === 'LEAD' && /lead/i.test(a.to)));
+      const roleCode = r.role?.code ?? '';
+      const mine = alerts.filter((a) => roleCode === 'ADMIN' || (roleCode === 'DOC' && /doc/i.test(a.to)) || (roleCode === 'LEAD' && /lead/i.test(a.to)));
       const lines = [
         `Bonjour ${r.name.split(' ')[0]},`,
         '',
@@ -48,7 +52,7 @@ export class DigestService {
         ...mine.slice(0, 30).map((a) => `• ${a.message}`),
         '',
         absentNames.length ? `Absents aujourd’hui : ${absentNames.join(', ')}` : 'Toute l’équipe est présente.',
-        r.role !== 'DOC' && pending ? `${pending} demande(s) d’absence en attente de validation.` : '',
+        roleCode !== 'DOC' && pending ? `${pending} demande(s) d’absence en attente de validation.` : '',
         '',
         `Tableau de bord : ${url}/tableau-de-bord`,
       ].filter((l) => l !== undefined);

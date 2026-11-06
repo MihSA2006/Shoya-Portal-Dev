@@ -12,14 +12,21 @@ datasource db {
   provider = "mysql"
 }
 
-// ---------- Utilisateurs ----------
+// ---------- Rôles & Utilisateurs ----------
 
-enum Role {
-  ADMIN
-  LEAD
-  DEV
-  DOC
-  READER
+model Role {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique // ex. ADMIN, LEAD, DEV, DOC, READER, super_admin, etc.
+  label       String       @db.VarChar(100)
+  description String?      @db.Text
+  color       String?      @default("var(--accent)")
+  system      Boolean      @default(false)
+  locked      Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  users       User[]
+  permissions RoleAction[]
 }
 
 model User {
@@ -27,7 +34,8 @@ model User {
   email            String    @unique
   name             String
   passwordHash     String
-  role             Role      @default(DEV)
+  roleId           Int?
+  role             Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
   githubLogin      String?   @unique
   active           Boolean   @default(true)
   twoFactorSecret  String?
@@ -364,4 +372,22 @@ model Absence {
 model Setting {
   key   String @id
   value String @db.Text
+}
+
+// ---------- RBAC & Permissions dynamiques ----------
+
+model Action {
+  id    Int          @id @default(autoincrement())
+  code  String       @unique
+  label String       @db.VarChar(255)
+  roles RoleAction[]
+}
+
+model RoleAction {
+  roleId   Int
+  actionId Int
+  role     Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  action   Action @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, actionId])
 }

@@ -5,6 +5,7 @@ import { ActivityService } from '../activity/activity';
 import { AccessService, EDITORS } from '../common/access';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { found, int, need, str } from '../common/http';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 
 const newToken = () => `spd_${randomBytes(24).toString('hex')}`;
 
@@ -33,6 +34,7 @@ export class ProjectsController {
 
   @Post()
   @Roles('ADMIN')
+  @RequirePermission('projects.create', 'Créer un nouveau projet')
   async create(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
     const key = str(b.key, 'Préfixe')!.toUpperCase();
     need(/^[A-Z][A-Z0-9]{1,9}$/.test(key), 'Le préfixe doit faire 2 à 10 lettres ou chiffres (ex. NOVA)');
@@ -54,6 +56,7 @@ export class ProjectsController {
 
   @Patch(':id')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('projects.update', "Modifier les informations d'un projet")
   async update(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const pid = int(id, 'id');
     await this.access.assertProject(me, pid);
@@ -74,6 +77,7 @@ export class ProjectsController {
 
   @Post(':id/token')
   @Roles('ADMIN')
+  @RequirePermission('projects.rotate_token', "Renouveler le jeton d'accès CI d'un projet")
   async rotateToken(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const p = await this.prisma.project.update({ where: { id: int(id, 'id') }, data: { apiToken: newToken() } });
     await this.activity.log({ type: 'audit.token_rotated', message: `${me.name} a renouvelé le jeton CI du projet ${p.name}`, actorId: me.id, projectId: p.id });
@@ -82,6 +86,7 @@ export class ProjectsController {
 
   @Delete(':id')
   @Roles('ADMIN')
+  @RequirePermission('projects.delete', 'Supprimer un projet')
   async remove(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const p = found(await this.prisma.project.findUnique({ where: { id: int(id, 'id') } }), 'Projet');
     await this.prisma.project.delete({ where: { id: p.id } });
@@ -92,6 +97,7 @@ export class ProjectsController {
   // ----- Sections -----
   @Post(':id/sections')
   @Roles(...EDITORS)
+  @RequirePermission('projects.sections.create', 'Créer une section dans un projet')
   async addSection(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const pid = int(id, 'id');
     await this.access.assertProject(me, pid);
@@ -109,6 +115,7 @@ export class ProjectsController {
 
   @Post(':id/guides')
   @Roles(...EDITORS)
+  @RequirePermission('projects.guides.create', 'Créer un guide dans un projet')
   async addGuide(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const pid = int(id, 'id');
     await this.access.assertProject(me, pid);
@@ -128,6 +135,7 @@ export class ProjectsController {
 
   @Post(':id/errors')
   @Roles(...EDITORS)
+  @RequirePermission('projects.errors.create', "Ajouter un code d'erreur à un projet")
   async addError(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const pid = int(id, 'id');
     await this.access.assertProject(me, pid);
@@ -143,6 +151,7 @@ export class SectionsGuidesController {
 
   @Patch('sections/:id')
   @Roles(...EDITORS)
+  @RequirePermission('sections.update', 'Modifier une section')
   async updateSection(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const s = found(await this.prisma.section.findUnique({ where: { id: int(id, 'id') } }), 'Section');
     await this.access.assertProject(me, s.projectId);
@@ -151,6 +160,7 @@ export class SectionsGuidesController {
 
   @Delete('sections/:id')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('sections.delete', 'Supprimer une section')
   async deleteSection(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const s = found(await this.prisma.section.findUnique({ where: { id: int(id, 'id') }, include: { _count: { select: { endpoints: true } } } }), 'Section');
     await this.access.assertProject(me, s.projectId);
@@ -162,6 +172,7 @@ export class SectionsGuidesController {
   /** Réordonner (glisser-déposer) : { sections: [id...] } ou { endpoints: [id...] } */
   @Post('reorder')
   @Roles(...EDITORS)
+  @RequirePermission('projects.reorder', 'Réorganiser les sections et les endpoints')
   async reorder(@CurrentUser() me: AuthUser, @Body() b: { sections?: unknown[]; endpoints?: unknown[]; sectionId?: unknown }) {
     if (Array.isArray(b.sections)) {
       for (const [i, id] of b.sections.entries()) {
@@ -183,6 +194,7 @@ export class SectionsGuidesController {
 
   @Patch('guides/:id')
   @Roles(...EDITORS)
+  @RequirePermission('guides.update', 'Modifier un guide')
   async updateGuide(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const g = found(await this.prisma.guide.findUnique({ where: { id: int(id, 'id') } }), 'Guide');
     await this.access.assertProject(me, g.projectId);
@@ -194,6 +206,7 @@ export class SectionsGuidesController {
 
   @Delete('guides/:id')
   @Roles('ADMIN', 'LEAD', 'DOC')
+  @RequirePermission('guides.delete', 'Supprimer un guide')
   async deleteGuide(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const g = found(await this.prisma.guide.findUnique({ where: { id: int(id, 'id') } }), 'Guide');
     await this.access.assertProject(me, g.projectId);
@@ -203,6 +216,7 @@ export class SectionsGuidesController {
 
   @Delete('errors/:id')
   @Roles(...EDITORS)
+  @RequirePermission('projects.errors.delete', "Supprimer un code d'erreur")
   async deleteError(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const e = found(await this.prisma.errorCode.findUnique({ where: { id: int(id, 'id') } }), "Code d'erreur");
     await this.access.assertProject(me, e.projectId);

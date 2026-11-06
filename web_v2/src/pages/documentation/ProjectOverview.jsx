@@ -27,8 +27,8 @@ const ProjectOverview = ({ project, categories }) => {
   if (loading) return <ProjectOverviewSkeleton />;
 
   return (
-    <div className="page-content-enter space-y-5">
-      <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="page-content-enter project-overview-page flex min-h-0 flex-col gap-5 overflow-hidden">
+      <div className="project-overview-content grid min-h-0 flex-1 gap-5 overflow-y-auto 2xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
           <OverviewHero project={project} env={env} onEnv={setEnv} baseUrl={baseUrl} deployMinutes={overview.deployMinutes} />
 

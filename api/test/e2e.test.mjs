@@ -302,3 +302,63 @@ test('journal d’audit réservé et rôles', async () => {
   const set = await api('PUT', '/settings', { token: ctx.dev, body: { prStaleDays: 5 } });
   assert.equal(set.status, 403);
 });
+
+test('RBAC : synchronisation des actions au démarrage', async () => {
+  const r = await api('GET', '/actions', { token: ctx.admin });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(r.data.total > 0, 'Des actions doivent être enregistrées au démarrage');
+  assert.ok(typeof r.data.modules === 'object', 'Les actions doivent être groupées par module');
+});
+
+test('RBAC : liste des rôles avec leurs permissions', async () => {
+  const r = await api('GET', '/roles', { token: ctx.admin });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(Array.isArray(r.data), 'La réponse doit être un tableau de rôles');
+  const adminRole = r.data.find((x) => x.role === 'ADMIN');
+  assert.ok(adminRole, 'Le rôle ADMIN doit être présent');
+  assert.ok(adminRole.actions.length > 0, "L'ADMIN doit avoir des permissions assignées");
+});
+
+test("RBAC : attribution et réinitialisation des permissions d'un rôle", async () => {
+  const allActions = await api('GET', '/actions', { token: ctx.admin });
+  assert.equal(allActions.status, 200);
+  const firstAction = allActions.data.actions[0];
+  assert.ok(firstAction, 'Il doit y avoir au moins une action disponible');
+
+  const set = await api('POST', '/roles/LEAD/permissions', {
+    token: ctx.admin,
+    body: { actions: [firstAction.code] },
+  });
+  assert.equal(set.status, 201, JSON.stringify(set.data));
+  assert.deepEqual(set.data.actions, [firstAction.code]);
+
+  const check = await api('GET', '/roles/LEAD/permissions', { token: ctx.admin });
+  assert.equal(check.status, 200);
+  assert.ok(check.data.actions.includes(firstAction.code));
+
+  const reset = await api('POST', '/roles/LEAD/permissions', { token: ctx.admin, body: { actions: [] } });
+  assert.equal(reset.status, 201, JSON.stringify(reset.data));
+  assert.deepEqual(reset.data.actions, []);
+});
+
+test("RBAC : un non-admin ne peut pas gérer les permissions", async () => {
+  const r = await api('GET', '/roles', { token: ctx.dev });
+  assert.equal(r.status, 403);
+  const r2 = await api('POST', '/roles/DEV/permissions', { token: ctx.dev, body: { actions: [] } });
+  assert.equal(r2.status, 403);
+});
+
+test('RBAC : le token JWT contient les permissions du rôle', async () => {
+  const me = await api('GET', '/auth/me', { token: ctx.admin });
+  assert.equal(me.status, 200);
+  assert.ok(Array.isArray(me.data.permissions), 'Le profil doit exposer les permissions');
+  assert.ok(me.data.permissions.length > 0, "L'admin doit avoir des permissions dans son profil");
+});
+
+test('RBAC : action inexistante renvoie 404', async () => {
+  const r = await api('POST', '/roles/LEAD/permissions', {
+    token: ctx.admin,
+    body: { actions: ['inexistant.code.qui.nexiste.pas'] },
+  });
+  assert.equal(r.status, 404, JSON.stringify(r.data));
+});

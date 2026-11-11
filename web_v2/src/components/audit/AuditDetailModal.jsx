@@ -1,6 +1,6 @@
 import Modal from '../ui/Modal';
 import ResultBadge from './ResultBadge';
-import { ACTIONS, formatTimestamp } from '../../constants/audit';
+import { resolveAction, formatTimestamp } from '../../constants/audit';
 
 const Item = ({ label, children }) => (
   <div>
@@ -13,7 +13,7 @@ export default function AuditDetailModal({ event, onClose }) {
   return (
     <Modal title="Détail de l'événement" description={formatTimestamp(event.time)} onClose={onClose}>
       <dl className="grid gap-5 px-6 py-5 sm:grid-cols-2">
-        <Item label="Action">{ACTIONS[event.actionKey].label}</Item>
+        <Item label="Action">{resolveAction(event.actionKey).label}</Item>
         <Item label="Résultat"><ResultBadge result={event.result} /></Item>
         <Item label="Utilisateur">
           {event.userName}

@@ -1,15 +1,37 @@
 import Dropdown from '../ui/Dropdown';
-import { USER_FILTER, ACTION_FILTER, PROJECT_FILTER, RANGE_FILTER, RESULT_FILTER } from '../../constants/audit';
+import { ACTION_FILTER, RANGE_FILTER, RESULT_FILTER } from '../../constants/audit';
+import { User, Layers } from 'lucide-react';
 
-const FIELDS = [
-  { key: 'user',    label: 'Utilisateur', options: USER_FILTER },
-  { key: 'action',  label: 'Action',      options: ACTION_FILTER },
-  { key: 'project', label: 'Projet',      options: PROJECT_FILTER },
-  { key: 'range',   label: 'Période',     options: RANGE_FILTER },
-  { key: 'result',  label: 'Résultat',    options: RESULT_FILTER },
-];
+const withIcon = (options, icon) => options.map((o) => ({ ...o, icon }));
 
-export default function AuditFilters({ filters, onChange }) {
+/**
+ * Filtres du journal d'audit.
+ *
+ * Props :
+ *  - filters       : { user, action, project, range, result }
+ *  - onChange      : (patch) => void
+ *  - userOptions   : [{ value, label }] issus de l'API (optionnel, fallback statique vide)
+ *  - projectOptions: [{ value, label }] issus de l'API (optionnel)
+ */
+export default function AuditFilters({ filters, onChange, userOptions = [], projectOptions = [] }) {
+  const userFilter = withIcon(
+    [{ value: '', label: 'Tous les utilisateurs' }, ...userOptions],
+    User,
+  );
+
+  const projectFilter = withIcon(
+    [{ value: '', label: 'Tous les projets' }, ...projectOptions],
+    Layers,
+  );
+
+  const FIELDS = [
+    { key: 'user',    label: 'Utilisateur', options: userFilter    },
+    { key: 'action',  label: 'Action',      options: ACTION_FILTER  },
+    { key: 'project', label: 'Projet',      options: projectFilter  },
+    { key: 'range',   label: 'Période',     options: RANGE_FILTER   },
+    { key: 'result',  label: 'Résultat',    options: RESULT_FILTER  },
+  ];
+
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {FIELDS.map((f) => (
@@ -26,3 +48,4 @@ export default function AuditFilters({ filters, onChange }) {
     </div>
   );
 }
+

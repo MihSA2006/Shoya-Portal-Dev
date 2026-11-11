@@ -1,7 +1,7 @@
 import { MoreHorizontal, Eye, Copy } from 'lucide-react';
 import Popover from '../ui/Popover';
 import ResultBadge from './ResultBadge';
-import { ACTIONS, RESULTS, formatTimestamp } from '../../constants/audit';
+import { resolveAction, RESULTS, formatTimestamp } from '../../constants/audit';
 
 const MenuItem = ({ icon: Icon, onClick, children }) => (
   <li>
@@ -18,7 +18,7 @@ const MenuItem = ({ icon: Icon, onClick, children }) => (
 const copy = (text) => { try { navigator.clipboard.writeText(text); } catch { /* ignore */ } };
 
 export default function AuditRow({ event, dropUp, onDetail }) {
-  const action = ACTIONS[event.actionKey];
+  const action = resolveAction(event.actionKey);
   const Icon = action.icon;
   const tone = RESULTS[event.result].tone;
 

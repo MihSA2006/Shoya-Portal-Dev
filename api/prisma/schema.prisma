@@ -327,15 +327,18 @@ model OpenApiImport {
 // Fil d'activité + journal d'audit
 model Activity {
   id        Int      @id @default(autoincrement())
-  type      String // ex. endpoint.published, github.pr_opened, auth.login
+  type      String   // ex. endpoint.published, github.pr_opened, audit.login
   message   String   @db.Text
   actorId   Int?
   projectId Int?
   data      Json?
+  ip        String?  @db.VarChar(45) // IPv4 ou IPv6 de l'émetteur (audit)
+  result    String?  @db.VarChar(20) // success | warning | failed (audit)
   createdAt DateTime @default(now())
   actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+  @@index([type])
 }
 
 // ---------- Absences ----------

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Check, Link2, Loader2, Save, Trash2 } from 'lucide-react';
 import { isProjectValid } from '../../constants/projects.js';
 import useGithubTest from '../../hooks/useGithubTest.js';
+import { useToast } from '../../context/toastContext';
 import Modal from '../ui/Modal.jsx';
 import ProjectHeader from './Downloads/ProjectHeader.jsx';
 import ProjectTabs from './Downloads/ProjectTabs.jsx';
@@ -14,8 +15,10 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
   const [draft, setDraft] = useState(project);
   const [tab, setTab] = useState('general');
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const test = useGithubTest(draft.repo);
+  const test = useGithubTest(draft.repo, draft.github?.token);
+  const toast = useToast();
 
   const change = (patch) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -23,15 +26,31 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
   };
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(project);
-  const testResult = {
+  const testResult = test.message || {
     loading: 'Vérification en cours...',
     ok: 'Connexion réussie : le dépôt est accessible.',
     error: 'Dépôt introuvable. Vérifiez le format organisation/depot.',
   }[test.state];
 
-  const save = () => {
-    onSave(draft);
-    setSaved(true);
+  const save = async () => {
+    try {
+      setSaving(true);
+      const isNew = Boolean(draft.isNew || String(draft.id).startsWith('new-'));
+      const savedProject = await onSave(draft);
+      if (savedProject) {
+        setDraft(savedProject);
+      }
+      setSaved(true);
+      if (toast?.success) {
+        toast.success(isNew ? 'Projet créé avec succès !' : 'Modifications enregistrées !');
+      }
+    } catch (err) {
+      if (toast?.error) {
+        toast.error(err.message || 'Erreur lors de l’enregistrement du projet.');
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -63,17 +82,18 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
             type="button"
             className="btn btn-outline !border-[var(--danger)] !bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] !text-[var(--danger)] hover:!bg-[var(--danger)] hover:!text-[var(--on-danger)]"
             onClick={() => setConfirmDelete(true)}
+            disabled={saving}
           >
             <Trash2 size={16} />
             Supprimer
           </button>
-          <button type="button" className="btn btn-outline" onClick={test.run} disabled={test.state === 'loading'}>
+          <button type="button" className="btn btn-outline" onClick={test.run} disabled={test.state === 'loading' || saving}>
             {test.state === 'loading' ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
             Tester la connexion GitHub
           </button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={!dirty && !saved}>
-            {saved && !dirty ? <Check size={17} /> : <Save size={17} />}
-            {saved && !dirty ? 'Modifications enregistrées' : 'Enregistrer'}
+          <button type="button" className="btn btn-primary" onClick={save} disabled={saving || (!dirty && !saved)}>
+            {saving ? <Loader2 size={17} className="animate-spin" /> : saved && !dirty ? <Check size={17} /> : <Save size={17} />}
+            {saving ? 'Enregistrement...' : saved && !dirty ? 'Modifications enregistrées' : 'Enregistrer'}
           </button>
         </footer>
       </section>
@@ -97,7 +117,10 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
               <button
                 type="button"
                 className="btn border-[var(--danger)] bg-[var(--danger)] text-[var(--on-danger)] hover:opacity-90"
-                onClick={() => onDelete(project.id)}
+                onClick={() => {
+                  setConfirmDelete(false);
+                  onDelete(project.id);
+                }}
               >
                 <Trash2 size={16} />
                 Confirmer la suppression

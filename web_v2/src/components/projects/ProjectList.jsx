@@ -8,7 +8,12 @@ const ProjectList = ({ projects, selectedId, onSelect }) => {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return projects.filter((p) => !q || p.name.toLowerCase().includes(q) || p.prefix.toLowerCase().includes(q));
+    return (projects || []).filter(
+      (p) =>
+        !q ||
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.prefix || p.key || '').toLowerCase().includes(q)
+    );
   }, [projects, query]);
 
   return (
@@ -17,7 +22,7 @@ const ProjectList = ({ projects, selectedId, onSelect }) => {
         <div className="flex shrink-0 items-center gap-3">
           <h2 className="font-display text-lg font-semibold">Projets</h2>
           <span className="border border-[var(--border-strong)] bg-[var(--accent-tint)] px-2 text-xs font-medium text-[var(--accent)]">
-            {projects.length}
+            {(projects || []).length}
           </span>
         </div>
 
@@ -49,8 +54,8 @@ const ProjectList = ({ projects, selectedId, onSelect }) => {
                 >
                   <ProjectIcon project={p} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-[var(--text)]">{p.name}</span>
-                    <span className="mb-1 block text-xs text-[var(--text-muted)]">{p.prefix}</span>
+                    <span className="block truncate text-sm font-semibold text-[var(--text)]">{p.name || 'Sans nom'}</span>
+                    <span className="mb-1 block text-xs text-[var(--text-muted)]">{p.prefix || p.key || '-'}</span>
                     <StageBadge stage={p.stage} />
                   </span>
                   <ChevronRight size={17} className="shrink-0 text-[var(--text-muted)]" />

@@ -20,7 +20,7 @@ const CalendarListView = ({ absences, onOpenAbsence }) => {
   return (
     <ul className="divide-y divide-[var(--border)]">
       {absences.map((a) => {
-        const employee = EMPLOYEES_BY_ID[a.employeeId];
+        const employee = EMPLOYEES_BY_ID[a.employeeId] || a.employee || { label: a.employeeName || a.user?.name || 'Collaborateur' };
         return (
           <li key={a.id}>
             <button type="button" className="flex w-full flex-wrap items-center gap-4 px-5 py-3 text-left hover:bg-[var(--accent-tint)]" onClick={() => onOpenAbsence(a.id)}>

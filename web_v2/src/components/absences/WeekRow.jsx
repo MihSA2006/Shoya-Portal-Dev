@@ -45,9 +45,9 @@ const WeekRow = ({
       <div className="abs-week-overlay">
         {visible.map(({ absence: a, startCol, endCol, lane, continuesBefore, continuesAfter }) => {
           const type = ABSENCE_TYPES_BY_ID[a.type];
-          const employee = EMPLOYEES_BY_ID[a.employeeId];
+          const employee = EMPLOYEES_BY_ID[a.employeeId] || a.employee || { label: a.employeeName || a.user?.name || 'Collaborateur' };
           const Icon = TYPE_ICONS[a.type];
-          const status = ABSENCE_STATUSES_BY_ID[a.status].label;
+          const status = ABSENCE_STATUSES_BY_ID[a.status]?.label || a.statusLabel || a.status;
           return (
             <button
               key={a.id}

@@ -5,7 +5,7 @@ import EmployeeAvatar from './EmployeeAvatar';
 import StatusBadge from './StatusBadge';
 
 const NextAbsenceCard = ({ absence, onOpen }) => {
-  const employee = absence && EMPLOYEES_BY_ID[absence.employeeId];
+  const employee = absence && (EMPLOYEES_BY_ID[absence.employeeId] || absence.employee || { label: absence.employeeName || absence.user?.name || 'Collaborateur' });
   return (
     <section className="cut-frame p-5 [--frame-bg:var(--surface)]" aria-labelledby="next-absence-title">
       <h2 id="next-absence-title" className="flex items-center gap-2.5 font-display text-sm font-semibold">

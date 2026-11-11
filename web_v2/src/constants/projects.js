@@ -131,13 +131,17 @@ export const INITIAL_PROJECTS = [
 
 export const createProject = (id) => ({
   id,
+  isNew: true,
   icon: 'letter',
   name: 'Nouveau projet',
   prefix: 'NEW',
   stage: 'staging',
   status: 'active',
   tagline: '',
+  shortDescription: '',
+  detailedDescription: '',
   repo: '',
+  githubRepo: '',
   branch: 'main',
   environments: { local: 'http://localhost:3000', staging: '', production: '' },
   apiVersion: 'v0.1.0',
@@ -147,8 +151,63 @@ export const createProject = (id) => ({
   github: { token: '', autoBranch: false, linkCommits: true, syncIssues: false, protectMain: false, lastSync: 'Jamais', recent: [] },
 });
 
+export const mapApiProjectToFrontend = (apiProj) => {
+  const baseUrls = apiProj.baseUrls && typeof apiProj.baseUrls === 'object' ? apiProj.baseUrls : {};
+  const techStack = Array.isArray(apiProj.techStack) ? apiProj.techStack : [];
+  const shortDesc = apiProj.shortDescription || apiProj.description || '';
+  const detailedDesc = apiProj.detailedDescription || apiProj.description || '';
+
+  return {
+    id: apiProj.id,
+    key: apiProj.key,
+    prefix: apiProj.key,
+    name: apiProj.name,
+    tagline: shortDesc,
+    shortDescription: shortDesc,
+    detailedDescription: detailedDesc,
+    repo: apiProj.githubRepo || '',
+    githubRepo: apiProj.githubRepo || '',
+    branch: 'main',
+    stage: baseUrls.production ? 'production' : 'staging',
+    status: 'active',
+    icon: 'letter',
+    environments: {
+      local: baseUrls.local || '',
+      staging: baseUrls.staging || '',
+      production: baseUrls.production || '',
+    },
+    apiVersion: 'v1.0.0',
+    docOwner: OWNERS[0],
+    docs: {
+      versions: ['v1'],
+      endpoints: apiProj._count?.endpoints ?? 0,
+      coverage: 100,
+      syncMinutes: 5,
+    },
+    description: {
+      details: detailedDesc,
+      stack: techStack,
+      goals: [],
+    },
+    github: {
+      token: '',
+      autoBranch: false,
+      linkCommits: true,
+      syncIssues: false,
+      protectMain: false,
+      lastSync: 'Jamais',
+      recent: [],
+    },
+    apiToken: apiProj.apiToken,
+    order: apiProj.order ?? 0,
+    createdAt: apiProj.createdAt,
+    updatedAt: apiProj.updatedAt,
+  };
+};
+
 export const isProjectValid = (p) =>
   Boolean(
-    p.name.trim() && p.prefix.trim() && p.repo.trim() &&
-    p.environments.local.trim() && p.environments.staging.trim() && p.environments.production.trim()
+    p &&
+    p.name && p.name.trim() &&
+    (p.prefix || p.key) && (p.prefix || p.key).trim()
   );

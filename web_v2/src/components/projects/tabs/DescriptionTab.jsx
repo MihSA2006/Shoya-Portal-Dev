@@ -4,14 +4,21 @@ import TagEditor from '../TagEditor.jsx';
 const MAX_DETAILS = 600;
 
 const DescriptionTab = ({ draft, onChange }) => {
-  const { details, stack } = draft.description;
-  const patch = (next) => onChange({ description: { ...draft.description, ...next } });
+  const details = draft.description?.details || '';
+  const stack = Array.isArray(draft.description?.stack) ? draft.description.stack : [];
+  const patch = (next) => onChange({ description: { ...(draft.description || {}), ...next } });
 
   return (
     <div className="space-y-6">
       <Field label="Description courte" htmlFor="d-tagline" hint="Affichée sous le nom du projet.">
         <div className="field">
-          <input id="d-tagline" value={draft.tagline} maxLength={90} onChange={(e) => onChange({ tagline: e.target.value })} />
+          <input
+            id="d-tagline"
+            value={draft.tagline || ''}
+            maxLength={90}
+            onChange={(e) => onChange({ tagline: e.target.value })}
+            placeholder="Courte phrase résumant le projet"
+          />
         </div>
       </Field>
 

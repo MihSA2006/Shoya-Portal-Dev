@@ -10,17 +10,18 @@ export const Field = ({ label, htmlFor, hint, children, className = '' }) => (
 );
 
 /** Champ texte avec addon (icône) à gauche et slot libre à droite. */
-export const TextField = ({ icon: Icon, right, className = '', ...props }) => (
-  <div className={`field ${className}`}>
+export const TextField = ({ icon: Icon, right, className = '', disabled, ...props }) => (
+  <div className={`field ${className} ${disabled ? 'opacity-55 cursor-not-allowed bg-[var(--surface-2)]' : ''}`}>
     {Icon && <span className="field-addon"><Icon size={17} /></span>}
-    <input {...props} />
+    <input disabled={disabled} {...props} />
     {right && <span className="pr-1.5">{right}</span>}
   </div>
 );
 
-export const SelectField = ({ icon: Icon, options, className = '', ...props }) => (
+export const SelectField = ({ icon: Icon, options, className = '', disabled, ...props }) => (
   <Dropdown
     {...props}
+    disabled={disabled}
     options={options.map((option) => ({ value: option, label: option }))}
     ariaLabel={props['aria-label'] ?? props.id}
     className={className || 'w-full'}

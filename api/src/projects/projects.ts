@@ -36,16 +36,25 @@ export class ProjectsController {
   @Roles('ADMIN')
   @RequirePermission('projects.create', 'Créer un nouveau projet')
   async create(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
-    const key = str(b.key, 'Préfixe')!.toUpperCase();
+    const key = str(b.key ?? b.prefix, 'Préfixe')!.toUpperCase();
     need(/^[A-Z][A-Z0-9]{1,9}$/.test(key), 'Le préfixe doit faire 2 à 10 lettres ou chiffres (ex. NOVA)');
     need(!(await this.prisma.project.findUnique({ where: { key } })), 'Ce préfixe existe déjà');
+
+    const shortDesc = str(b.shortDescription ?? b.tagline, 'Description courte', { optional: true });
+    const detailedDesc = str(b.detailedDescription ?? b.details, 'Description détaillée', { optional: true });
+    const desc = str(b.description, 'Description', { optional: true }) ?? shortDesc ?? detailedDesc;
+    const techStack = Array.isArray(b.techStack) ? b.techStack : Array.isArray(b.stack) ? b.stack : undefined;
+
     const p = await this.prisma.project.create({
       data: {
         key,
         name: str(b.name, 'Nom')!,
-        description: str(b.description, 'Description', { optional: true }),
-        githubRepo: str(b.githubRepo, 'Dépôt GitHub', { optional: true }) ?? null,
-        baseUrls: baseUrls(b.baseUrls) as any,
+        description: desc,
+        shortDescription: shortDesc,
+        detailedDescription: detailedDesc,
+        techStack: techStack ? (techStack as any) : undefined,
+        githubRepo: str(b.githubRepo ?? b.repo, 'Dépôt GitHub', { optional: true }) ?? null,
+        baseUrls: baseUrls(b.baseUrls ?? b.environments) as any,
         apiToken: newToken(),
         sections: { create: [{ name: 'Général', order: 0 }] },
       },
@@ -54,21 +63,200 @@ export class ProjectsController {
     return p;
   }
 
+  @Post('test-github')
+  async testGithub(@Body() b: Record<string, unknown>) {
+    const repo = str(b.repo ?? b.githubRepo, 'Dépôt GitHub')!;
+    need(/^[\w.-]+\/[\w.-]+$/.test(repo), 'Format invalide. Utilisez organisation/depot (ex: facebook/react)');
+    try {
+      const headers: Record<string, string> = {
+        'User-Agent': 'Shoya-Portal-Dev',
+        'Accept': 'application/vnd.github.v3+json',
+      };
+      const token = str(b.token, 'Token', { optional: true });
+      if (token) {
+        headers['Authorization'] = `token ${token}`;
+      }
+      const res = await fetch(`https://api.github.com/repos/${repo}`, { headers });
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        return {
+          ok: true,
+          message: `Connexion réussie : le dépôt ${data.full_name} est accessible.`,
+          repo: data.full_name,
+          defaultBranch: data.default_branch,
+          isPrivate: data.private,
+        };
+      }
+      if (res.status === 404) {
+        return { ok: false, error: 'Dépôt introuvable sur GitHub ou inaccessible sans jeton approprié.' };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, error: 'Accès refusé par GitHub (vérifiez vos autorisations ou le jeton).' };
+      }
+      return { ok: false, error: `Erreur GitHub (HTTP ${res.status})` };
+    } catch (err: any) {
+      return { ok: false, error: `Impossible de contacter GitHub : ${err.message}` };
+    }
+  }
+
+  @Get(':id/github-activity')
+  async githubActivity(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    const pid = int(id, 'id');
+    await this.access.assertProject(me, pid);
+    const project = found(await this.prisma.project.findUnique({ where: { id: pid } }), 'Projet');
+
+    // 1. D'abord chercher dans GithubEvent (liés par repo)
+    const ghEvents = project.githubRepo
+      ? await this.prisma.githubEvent.findMany({
+          where: { repo: project.githubRepo },
+          orderBy: { createdAt: 'desc' },
+          take: 9,
+        })
+      : [];
+
+    if (ghEvents.length > 0) {
+      return ghEvents.map((e) => {
+        let type = 'commit';
+        let text = `${e.type} sur ${e.branch || project.githubRepo}`;
+        if (e.type.startsWith('push')) {
+          type = 'commit';
+          const count = (e.payload as any)?.commits ?? 1;
+          text = `Push de ${count} commit(s) sur ${e.branch || 'main'}`;
+        } else if (e.type.startsWith('pull_request')) {
+          type = 'pr';
+          text = `Pull Request #${e.prNumber || ''} (${(e.payload as any)?.action || 'mise à jour'})`;
+        } else if (e.type.startsWith('create')) {
+          type = 'branch';
+          text = `Création de la branche ${e.branch || ''}`;
+        }
+        return {
+          type,
+          text,
+          author: e.actor || 'GitHub',
+          createdAt: e.createdAt,
+        };
+      });
+    }
+
+    // 2. Sinon chercher dans Activity (type startsWith 'github.')
+    const activities = await this.prisma.activity.findMany({
+      where: {
+        projectId: pid,
+        type: { startsWith: 'github.' },
+      },
+      include: { actor: { select: { id: true, name: true, githubLogin: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 9,
+    });
+
+    if (activities.length > 0) {
+      return activities.map((a) => {
+        let type = 'commit';
+        if (a.type.includes('pr')) type = 'pr';
+        else if (a.type.includes('branch')) type = 'branch';
+        return {
+          type,
+          text: a.message,
+          author: a.actor?.githubLogin || a.actor?.name || 'GitHub',
+          createdAt: a.createdAt,
+        };
+      });
+    }
+
+    // 3. Si aucun webhook reçu et repo configuré, tenter de récupérer les 9 derniers événements publics via GitHub API
+    if (project.githubRepo && /^[\w.-]+\/[\w.-]+$/.test(project.githubRepo)) {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${project.githubRepo}/events?per_page=9`, {
+          headers: {
+            'User-Agent': 'Shoya-Portal-Dev',
+            'Accept': 'application/vnd.github.v3+json',
+          },
+        });
+        if (res.ok) {
+          const events = (await res.json()) as any[];
+          if (Array.isArray(events) && events.length > 0) {
+            return events.slice(0, 9).map((ev) => {
+              let type = 'commit';
+              let text = `${ev.type}`;
+              if (ev.type === 'PushEvent') {
+                type = 'commit';
+                const branch = (ev.payload?.ref || '').replace('refs/heads/', '');
+                const count = ev.payload?.commits?.length || 1;
+                const commitMsg = ev.payload?.commits?.[0]?.message?.split('\n')[0];
+                text = commitMsg ? `Push sur ${branch} : ${commitMsg}` : `Push de ${count} commit(s) sur ${branch}`;
+              } else if (ev.type === 'PullRequestEvent') {
+                type = 'pr';
+                const action = ev.payload?.action;
+                const title = ev.payload?.pull_request?.title;
+                const num = ev.payload?.pull_request?.number;
+                text = title ? `PR #${num} (${action}) : ${title}` : `PR #${num} (${action})`;
+              } else if (ev.type === 'CreateEvent') {
+                type = 'branch';
+                text = `Création de ${ev.payload?.ref_type || 'branche'} ${ev.payload?.ref || ''}`;
+              }
+              return {
+                type,
+                text,
+                author: ev.actor?.login || 'GitHub',
+                createdAt: ev.created_at,
+              };
+            });
+          }
+        }
+      } catch {
+        // En cas d'échec réseau GitHub, retourner tableau vide
+      }
+    }
+
+    return [];
+  }
+
   @Patch(':id')
   @Roles('ADMIN', 'LEAD')
   @RequirePermission('projects.update', "Modifier les informations d'un projet")
   async update(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const pid = int(id, 'id');
     await this.access.assertProject(me, pid);
-    const githubRepo = b.githubRepo !== undefined ? (str(b.githubRepo, 'Dépôt GitHub', { optional: true }) ?? null) : undefined;
+
+    const shortDesc =
+      b.shortDescription !== undefined || b.tagline !== undefined
+        ? str(b.shortDescription ?? b.tagline, 'Description courte', { optional: true }) ?? null
+        : undefined;
+    const detailedDesc =
+      b.detailedDescription !== undefined || b.details !== undefined
+        ? str(b.detailedDescription ?? b.details, 'Description détaillée', { optional: true }) ?? null
+        : undefined;
+    const desc =
+      b.description !== undefined
+        ? str(b.description, 'Description', { optional: true }) ?? null
+        : shortDesc !== undefined
+        ? shortDesc
+        : undefined;
+    const techStack =
+      b.techStack !== undefined
+        ? Array.isArray(b.techStack)
+          ? b.techStack
+          : null
+        : b.stack !== undefined
+        ? Array.isArray(b.stack)
+          ? b.stack
+          : null
+        : undefined;
+
+    const repoInput = b.githubRepo !== undefined ? b.githubRepo : b.repo;
+    const githubRepo = repoInput !== undefined ? (str(repoInput, 'Dépôt GitHub', { optional: true }) ?? null) : undefined;
     if (githubRepo) need(/^[\w.-]+\/[\w.-]+$/.test(githubRepo), 'Dépôt GitHub au format organisation/depot');
+
     return this.prisma.project.update({
       where: { id: pid },
       data: {
         name: b.name !== undefined ? str(b.name, 'Nom') : undefined,
-        description: b.description !== undefined ? str(b.description, 'Description', { optional: true }) ?? null : undefined,
+        description: desc,
+        shortDescription: shortDesc,
+        detailedDescription: detailedDesc,
+        techStack: techStack as any,
         githubRepo,
-        baseUrls: baseUrls(b.baseUrls) as any,
+        baseUrls: baseUrls(b.baseUrls ?? b.environments) as any,
         order: b.order !== undefined ? int(b.order, 'Ordre') : undefined,
       },
       omit: { apiToken: true },

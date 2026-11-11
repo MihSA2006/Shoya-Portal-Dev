@@ -68,11 +68,14 @@ model ProjectAccess {
 // ---------- Documentation ----------
 
 model Project {
-  id          Int      @id @default(autoincrement())
-  key         String   @unique // préfixe des tâches, ex. NOVA
-  name        String
-  description String?  @db.Text
-  githubRepo  String?  @unique // ex. Shoya-labs/novapay-api
+  id                  Int      @id @default(autoincrement())
+  key                 String   @unique // préfixe des tâches, ex. NOVA
+  name                String
+  description         String?  @db.Text
+  shortDescription    String?  @db.Text
+  detailedDescription String?  @db.Text
+  techStack           Json?
+  githubRepo          String?  @unique // ex. Shoya-labs/novapay-api
   baseUrls    Json? // { "local": "...", "staging": "...", "production": "..." }
   apiToken    String   @unique // jeton utilisé par la CI (import OpenAPI, contrôle des branches)
   order       Int      @default(0)

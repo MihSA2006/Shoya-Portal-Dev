@@ -358,20 +358,26 @@ enum AbsenceStatus {
 }
 
 model Absence {
-  id         Int           @id @default(autoincrement())
-  userId     Int
-  type       AbsenceType
-  startDate  DateTime // jour de début (inclus)
-  endDate    DateTime // jour de fin (inclus)
-  halfDay    Boolean       @default(false)
-  reason     String?       @db.VarChar(500)
-  status     AbsenceStatus @default(PENDING)
-  reviewerId Int?
-  reviewNote String?       @db.VarChar(500)
-  reviewedAt DateTime?
-  createdAt  DateTime      @default(now())
-  user       User          @relation("AbsenceUser", fields: [userId], references: [id], onDelete: Cascade)
-  reviewer   User?         @relation("AbsenceReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  id          Int           @id @default(autoincrement())
+  userId      Int
+  type        AbsenceType
+  startDate   DateTime // jour de début (inclus)
+  endDate     DateTime // jour de fin (inclus)
+  fullDay     Boolean       @default(true)
+  halfDay     Boolean       @default(false)
+  startTime   String?       @db.VarChar(10)
+  endTime     String?       @db.VarChar(10)
+  reason      String?       @db.VarChar(500)
+  attachment  String?       @db.VarChar(255)
+  validatorId String?       @db.VarChar(100)
+  status      AbsenceStatus @default(PENDING)
+  reviewerId  Int?
+  reviewNote  String?       @db.VarChar(500)
+  reviewedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @default(now()) @updatedAt
+  user        User          @relation("AbsenceUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer    User?         @relation("AbsenceReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
 }
 
 // Réglages (seuils d'alerte, etc.)

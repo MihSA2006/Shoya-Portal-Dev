@@ -11,7 +11,7 @@ const DayAbsences = ({ absences, onOpen, onCreate }) => (
     <ul className="min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto">
       {absences.length === 0 && <li className="px-5 py-8 text-sm text-[var(--text-muted)]">Aucune absence ce jour-là.</li>}
       {absences.map((a) => {
-        const employee = EMPLOYEES_BY_ID[a.employeeId];
+        const employee = EMPLOYEES_BY_ID[a.employeeId] || a.employee || { label: a.employeeName || a.user?.name || 'Collaborateur' };
         return (
           <li key={a.id}>
             <button type="button" className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-[var(--accent-tint)]" onClick={() => onOpen(a.id)}>

@@ -11,7 +11,7 @@ import WeekRow from './WeekRow';
 
 const order = (a, b) => (a <= b ? [a, b] : [b, a]);
 
-const AbsenceCalendar = ({ absences, state, onState, onSelectRange, onOpenAbsence, onOpenDay }) => {
+const AbsenceCalendar = ({ absences, employees, state, onState, onSelectRange, onOpenAbsence, onOpenDay }) => {
   const { view, cursor, employee, type } = state;
   const today = todayISO();
   const [drag, setDrag] = useState(null);
@@ -22,7 +22,7 @@ const AbsenceCalendar = ({ absences, state, onState, onSelectRange, onOpenAbsenc
     () =>
       visible
         .filter((a) => overlaps(a, startOfMonth(cursor), endOfMonth(cursor)))
-        .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id)),
+        .sort((a, b) => a.startDate.localeCompare(b.startDate) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true })),
     [visible, cursor],
   );
 
@@ -50,6 +50,7 @@ const AbsenceCalendar = ({ absences, state, onState, onSelectRange, onOpenAbsenc
       <CalendarToolbar
         title={title}
         state={state}
+        employees={employees}
         onView={(v) => onState({ view: v })}
         onPrev={() => move(-1)}
         onNext={() => move(1)}

@@ -41,7 +41,7 @@ const RequestsTable = ({ rows, resetKey, onOpen, onApprove, onReject }) => {
           </thead>
           <tbody>
             {slice.map((a) => {
-              const employee = EMPLOYEES_BY_ID[a.employeeId];
+              const employee = EMPLOYEES_BY_ID[a.employeeId] || a.employee || { label: a.employeeName || a.user?.name || 'Collaborateur' };
               return (
                 <tr key={a.id} className="cursor-pointer border-b border-[var(--border)] last:border-0 hover:bg-[var(--accent-tint)]" onClick={() => onOpen(a.id)}>
                   <td className={`${TD} font-mono text-xs`}>{a.id}</td>

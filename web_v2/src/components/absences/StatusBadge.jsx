@@ -1,7 +1,7 @@
-import { Check, Clock, X } from 'lucide-react';
+import { Ban, Check, Clock, X } from 'lucide-react';
 import { ABSENCE_STATUSES_BY_ID } from '../../constants/absences';
 
-const ICONS = { pending: Clock, approved: Check, rejected: X };
+const ICONS = { pending: Clock, approved: Check, rejected: X, cancelled: Ban };
 
 const StatusBadge = ({ status }) => {
   const def = ABSENCE_STATUSES_BY_ID[status];

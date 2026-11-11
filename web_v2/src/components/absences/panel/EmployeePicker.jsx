@@ -7,7 +7,7 @@ const EmployeePicker = ({ id, value, employees, onChange, invalid }) => {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const selected = employees.find((e) => e.id === value);
+  const selected = employees.find((e) => String(e.id) === String(value));
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -72,7 +72,7 @@ const EmployeePicker = ({ id, value, employees, onChange, invalid }) => {
         <ul id={`${id}-list`} role="listbox" className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto border border-[var(--border-strong)] bg-[var(--surface)] shadow-lg">
           {results.length === 0 && <li className="px-3 py-2 text-sm text-[var(--text-muted)]">Aucun collaborateur trouvé.</li>}
           {results.map((employee, i) => (
-            <li key={employee.id} role="option" aria-selected={employee.id === value}>
+            <li key={employee.id} role="option" aria-selected={String(employee.id) === String(value)}>
               <button
                 type="button"
                 className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === active ? 'bg-[var(--accent-tint)]' : ''}`}

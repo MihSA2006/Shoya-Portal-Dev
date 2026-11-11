@@ -11,6 +11,7 @@ export const ABSENCE_STATUSES = [
   { id: 'pending', label: 'En attente de validation', tone: 'admin' },
   { id: 'approved', label: 'Validée', tone: 'accent' },
   { id: 'rejected', label: 'Refusée', tone: 'danger' },
+  { id: 'cancelled', label: 'Annulée', tone: 'muted' },
 ];
 
 // L'équipe est la même que celle des tâches. Remplacez par votre source d'utilisateurs.

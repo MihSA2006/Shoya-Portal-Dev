@@ -30,23 +30,27 @@ export const nextAbsenceId = (absences, year = new Date().getFullYear()) => {
 export const findConflict = (absences, draft, ignoreId) =>
   absences.find(
     (a) =>
-      a.id !== ignoreId &&
-      a.employeeId === draft.employeeId &&
+      String(a.id) !== String(ignoreId) &&
+      String(a.employeeId) === String(draft.employeeId) &&
       a.status !== 'rejected' &&
+      a.status !== 'cancelled' &&
       overlaps(a, draft.startDate, draft.endDate) &&
       !(!a.fullDay && !draft.fullDay && (a.endTime <= draft.startTime || a.startTime >= draft.endTime)),
   );
 
-// Le calendrier ne montre pas les demandes refusées.
+// Le calendrier ne montre pas les demandes refusées ni annulées.
 export const visibleOnCalendar = (absences, { employee, type }) =>
   absences.filter(
     (a) =>
       a.status !== 'rejected' &&
-      (employee === 'all' || a.employeeId === employee) &&
+      a.status !== 'cancelled' &&
+      (employee === 'all' || String(a.employeeId) === String(employee)) &&
       (type === 'all' || a.type === type),
   );
 
-const byRecent = (a, b) => b.submittedAt.localeCompare(a.submittedAt) || b.id.localeCompare(a.id);
+const byRecent = (a, b) =>
+  (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '') ||
+  String(b.id).localeCompare(String(a.id), undefined, { numeric: true });
 
 export const filterRequests = (absences, f, today) => {
   const q = f.search.trim().toLowerCase();
@@ -56,11 +60,13 @@ export const filterRequests = (absences, f, today) => {
     .filter((a) => {
       if (f.status !== 'all' && a.status !== f.status) return false;
       if (f.type !== 'all' && a.type !== f.type) return false;
-      if (f.employee !== 'all' && a.employeeId !== f.employee) return false;
+      if (f.employee !== 'all' && String(a.employeeId) !== String(f.employee)) return false;
       if (f.period === 'month' && !overlaps(a, monthStart, monthEnd)) return false;
       if (f.period === 'upcoming' && a.endDate < today) return false;
       if (q) {
-        const hay = `${a.id} ${EMPLOYEES_BY_ID[a.employeeId]?.label ?? ''} ${ABSENCE_TYPES_BY_ID[a.type]?.label ?? ''}`.toLowerCase();
+        const empLabel = EMPLOYEES_BY_ID[a.employeeId]?.label ?? a.employeeName ?? a.user?.name ?? '';
+        const typeLabel = ABSENCE_TYPES_BY_ID[a.type]?.label ?? a.typeLabel ?? '';
+        const hay = `${a.id} ${empLabel} ${typeLabel}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -98,7 +104,7 @@ export const layoutWeek = (week, absences, maxLanes) => {
       (a, b) =>
         a.startDate.localeCompare(b.startDate) ||
         diffDays(b.startDate, b.endDate) - diffDays(a.startDate, a.endDate) ||
-        a.id.localeCompare(b.id),
+        String(a.id).localeCompare(String(b.id), undefined, { numeric: true }),
     );
 
   const lanes = [];
@@ -136,14 +142,14 @@ export const absencesToCsv = (rows) => {
   const lines = rows.map((a) =>
     [
       a.id,
-      EMPLOYEES_BY_ID[a.employeeId]?.label,
-      ABSENCE_TYPES_BY_ID[a.type]?.label,
+      EMPLOYEES_BY_ID[a.employeeId]?.label ?? a.employeeName ?? a.user?.name ?? '',
+      ABSENCE_TYPES_BY_ID[a.type]?.label ?? a.typeLabel ?? a.type,
       a.startDate,
       a.endDate,
       formatDuration(a),
       a.submittedAt,
-      VALIDATORS_BY_ID[a.validatorId]?.label,
-      ABSENCE_STATUSES_BY_ID[a.status]?.label,
+      VALIDATORS_BY_ID[a.validatorId]?.label ?? a.validatorName ?? a.reviewer?.name ?? '—',
+      ABSENCE_STATUSES_BY_ID[a.status]?.label ?? a.statusLabel ?? a.status,
       a.reason,
     ].map(esc).join(';'),
   );

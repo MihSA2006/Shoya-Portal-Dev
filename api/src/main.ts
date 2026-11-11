@@ -13,8 +13,20 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useBodyParser('json', { limit: '5mb' });
   app.set('trust proxy', 1);
-  const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((s) => s.trim());
-  app.enableCors({ origin: origins, credentials: false });
+  const configuredOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174')
+    .split(',')
+    .map((s) => s.trim());
+  app.enableCors({
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+      if (!origin) return callback(null, true);
+      const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+      if (configuredOrigins.includes(origin) || isLocalhost) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origine CORS non autorisée : ${origin}`), false);
+    },
+    credentials: true,
+  });
   app.use((_req: any, res: any, next: () => void) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');

@@ -8,6 +8,7 @@ import { findSecrets } from '../common/secrets';
 import { EndpointStatus, ExampleKind, HttpMethod } from '../generated/prisma/enums';
 import { LifecycleService, STATUS_LABEL, completeness } from './lifecycle';
 import { LOCATIONS, ParamInput, paramsFromJson, validateParams } from './params';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 
 const METHODS = Object.values(HttpMethod) as HttpMethod[];
 const KINDS = Object.values(ExampleKind) as ExampleKind[];
@@ -60,6 +61,7 @@ export class EndpointsController {
   /** Conception d'abord : la fiche est créée « Planifié » avant le code. */
   @Post()
   @Roles(...EDITORS)
+  @RequirePermission('endpoints.create', 'Créer une fiche endpoint')
   async create(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
     const section = found(await this.prisma.section.findUnique({ where: { id: int(b.sectionId, 'Section') }, include: { project: true } }), 'Section');
     await this.access.assertProject(me, section.projectId);
@@ -87,6 +89,7 @@ export class EndpointsController {
 
   @Patch(':id')
   @Roles(...EDITORS)
+  @RequirePermission('endpoints.update', 'Modifier une fiche endpoint')
   async update(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const eid = int(id, 'id');
     await this.access.assertCanEditEndpoint(me, eid);
@@ -131,6 +134,7 @@ export class EndpointsController {
   /** Remplace tous les paramètres (arborescence). */
   @Put(':id/params')
   @Roles(...EDITORS)
+  @RequirePermission('endpoints.params.update', "Modifier les paramètres d'un endpoint")
   async setParams(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() body: { params?: unknown }) {
     const eid = int(id, 'id');
     await this.access.assertCanEditEndpoint(me, eid);
@@ -155,6 +159,7 @@ export class EndpointsController {
   /** Remplace tous les exemples. Le JSON est validé et les secrets bloqués. */
   @Put(':id/examples')
   @Roles(...EDITORS)
+  @RequirePermission('endpoints.examples.update', 'Modifier les exemples d un endpoint')
   async setExamples(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() body: { examples?: unknown }) {
     const eid = int(id, 'id');
     await this.access.assertCanEditEndpoint(me, eid);
@@ -195,6 +200,7 @@ export class EndpointsController {
   /** Le développeur soumet sa fiche en relecture. */
   @Post(':id/submit')
   @Roles(...EDITORS)
+  @RequirePermission('endpoints.submit', 'Soumettre une fiche endpoint pour relecture')
   @HttpCode(200)
   async submit(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const eid = int(id, 'id');
@@ -207,6 +213,7 @@ export class EndpointsController {
   /** Relecture validée : publication + nouvelle version figée. */
   @Post(':id/publish')
   @Roles(...PUBLISHERS)
+  @RequirePermission('endpoints.publish', 'Valider et publier une fiche endpoint')
   @HttpCode(200)
   async publish(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: { summary?: string }) {
     const eid = int(id, 'id');
@@ -233,6 +240,7 @@ export class EndpointsController {
   /** Restaure une version : son contenu redevient le brouillon courant. */
   @Post(':id/versions/:number/restore')
   @Roles(...EDITORS)
+  @RequirePermission('endpoints.versions.restore', "Restaurer une version précédente d'un endpoint")
   @HttpCode(200)
   async restore(@CurrentUser() me: AuthUser, @Param('id') id: string, @Param('number') number: string) {
     const eid = int(id, 'id');
@@ -249,6 +257,7 @@ export class EndpointsController {
 
   @Delete(':id')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('endpoints.delete', 'Supprimer une fiche endpoint')
   async remove(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const eid = int(id, 'id');
     const projectId = await this.access.assertEndpoint(me, eid);

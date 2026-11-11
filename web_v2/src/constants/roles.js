@@ -1,4 +1,4 @@
-import { Crown, Users, Code2, FileText } from 'lucide-react';
+import { Crown, Users, Code2, FileText, BookOpen } from 'lucide-react';
 
 // L'ordre des clés = ordre d'affichage des statistiques.
 export const ROLES = {
@@ -58,6 +58,19 @@ export const ROLES = {
       { label: 'Gérer les tâches de documentation', allowed: true },
       { label: 'Ne peut pas gérer les projets', allowed: false },
       { label: 'Ne peut pas gérer les utilisateurs', allowed: false },
+    ],
+  },
+  reader: {
+    label: 'Lecteur',
+    plural: 'Lecteurs',
+    icon: BookOpen,
+    tone: 'reader',
+    description: 'Accès en lecture aux contenus autorisés de la plateforme.',
+    permissions: [
+      { label: 'Consulter la documentation', allowed: true },
+      { label: 'Consulter les informations autorisées', allowed: true },
+      { label: 'Modifier ou publier du contenu', allowed: false },
+      { label: 'Gérer les utilisateurs', allowed: false },
     ],
   },
 };

@@ -139,9 +139,9 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
   };
 
   return (
-    <div className="page-content-enter space-y-5">
-      <div className="ep-layout items-start">
-        <div className="min-w-0 space-y-5">
+    <div className="page-content-enter endpoint-details-page flex min-h-0 flex-col gap-5 overflow-hidden">
+      <div className="ep-layout endpoint-details-layout min-h-0 flex-1">
+        <div className="min-h-0 min-w-0 space-y-5 overflow-y-auto">
           <div ref={headerRef}>
             <EndpointHeader
               project={project}
@@ -206,9 +206,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
         </aside>
       </div>
 
-      <div>
-        <EndpointFooter project={project} meta={details.meta} />
-      </div>
+      <EndpointFooter project={project} meta={details.meta} />
 
       {editing && !headerVisible && (
         <FloatingSaveBar dirty={dirty} errorCount={submitted ? issueCount : 0} onCancel={requestCancel} onSave={handleSave} />

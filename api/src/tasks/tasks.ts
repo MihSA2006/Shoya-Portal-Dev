@@ -5,6 +5,7 @@ import { AccessService } from '../common/access';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { day, found, int, need, oneOf, str } from '../common/http';
 import { TaskStatus } from '../generated/prisma/enums';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 
 const STATUSES = Object.values(TaskStatus) as TaskStatus[];
 export const TASK_LABEL: Record<TaskStatus, string> = { TODO: 'À faire', IN_DEV: 'En développement', IN_TEST: 'En test', MERGED: 'Code fusionné', DONE: 'Terminée' };
@@ -64,6 +65,7 @@ export class TasksController {
 
   @Post('cycles')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('cycles.create', 'Créer un cycle')
   async createCycle(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
     const startDate = day(b.startDate, 'Date de début');
     const endDate = b.endDate ? day(b.endDate, 'Date de fin') : new Date(startDate.getTime() + 41 * 86400000);
@@ -78,6 +80,7 @@ export class TasksController {
 
   @Patch('cycles/:id')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('cycles.update', 'Modifier un cycle')
   updateCycle(@Param('id') id: string, @Body() b: Record<string, unknown>) {
     return this.prisma.cycle.update({
       where: { id: int(id, 'id') },
@@ -115,6 +118,7 @@ export class TasksController {
 
   @Post('tasks')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('tasks.create', 'Créer une tâche')
   async create(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
     const project = found(await this.prisma.project.findUnique({ where: { id: int(b.projectId, 'Projet') } }), 'Projet');
     await this.access.assertProject(me, project.id);
@@ -136,6 +140,7 @@ export class TasksController {
 
   @Patch('tasks/:code')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('tasks.update', 'Modifier une tâche')
   async update(@CurrentUser() me: AuthUser, @Param('code') code: string, @Body() b: Record<string, unknown>) {
     const t = found(await this.prisma.task.findUnique({ where: { code: code.toUpperCase() } }), 'Tâche');
     await this.access.assertProject(me, t.projectId);
@@ -157,6 +162,7 @@ export class TasksController {
 
   @Delete('tasks/:code')
   @Roles('ADMIN', 'LEAD')
+  @RequirePermission('tasks.delete', 'Supprimer une tâche')
   async remove(@CurrentUser() me: AuthUser, @Param('code') code: string) {
     const t = found(await this.prisma.task.findUnique({ where: { code: code.toUpperCase() } }), 'Tâche');
     await this.access.assertProject(me, t.projectId);
@@ -171,6 +177,7 @@ export class TasksController {
    */
   @Post('tasks/import')
   @Roles('ADMIN')
+  @RequirePermission('tasks.import', 'Importer des tâches depuis un fichier CSV')
   @HttpCode(200)
   async importCsv(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
     const project = found(await this.prisma.project.findUnique({ where: { id: int(b.projectId, 'Projet') } }), 'Projet');

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Global, Injectable, Module, Put } from '@nestjs/
 import { PrismaService } from '../prisma/prisma.service';
 import { Roles } from '../common/auth';
 import { need } from '../common/http';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 
 /** Seuils d'alerte réglables par l'admin (cahier des charges §7). */
 export const DEFAULT_SETTINGS = {
@@ -36,6 +37,7 @@ export class SettingsController {
   }
   @Put()
   @Roles('ADMIN')
+  @RequirePermission('settings.update', 'Modifier les réglages du portail')
   async put(@Body() body: Record<string, unknown>) {
     for (const [k, v] of Object.entries(body)) {
       need(k in DEFAULT_SETTINGS, `Réglage inconnu : ${k}`);

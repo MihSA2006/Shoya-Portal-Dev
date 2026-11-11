@@ -4,6 +4,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './prisma/prisma.service';
 import { AuthGuard } from './common/auth';
+import { PermissionGuard } from './permissions/permission.guard';
+import { PermissionsModule } from './permissions/permissions.module';
+import { ActionsModule } from './actions/actions.module';
+import { RolesModule } from './roles/roles.module';
 import { ActivityModule } from './activity/activity';
 import { SettingsModule } from './settings/settings';
 import { AuthModule } from './auth/auth';
@@ -26,6 +30,9 @@ if (!secret || secret.length < 32) throw new Error('JWT_SECRET doit faire au moi
     JwtModule.register({ global: true, secret, signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '12h') as any } }),
     ScheduleModule.forRoot(),
     PrismaModule,
+    PermissionsModule,
+    ActionsModule,
+    RolesModule,
     ActivityModule,
     SettingsModule,
     AuthModule,
@@ -40,6 +47,9 @@ if (!secret || secret.length < 32) throw new Error('JWT_SECRET doit faire au moi
     MailModule,
   ],
   controllers: [HealthController],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
+  ],
 })
 export class AppModule {}

@@ -1,10 +1,9 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from './auth';
-import { Role } from '../generated/prisma/enums';
 
-export const EDITORS: Role[] = ['ADMIN', 'LEAD', 'DEV', 'DOC'];
-export const PUBLISHERS: Role[] = ['ADMIN', 'LEAD', 'DOC'];
+export const EDITORS: string[] = ['ADMIN', 'LEAD', 'DEV', 'DOC'];
+export const PUBLISHERS: string[] = ['ADMIN', 'LEAD', 'DOC'];
 
 /** Projets visibles : l'admin voit tout ; un autre rôle voit ses projets autorisés, ou tous s'il n'a aucune restriction. */
 @Injectable()

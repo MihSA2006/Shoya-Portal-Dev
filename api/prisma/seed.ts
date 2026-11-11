@@ -10,12 +10,32 @@ import { PrismaService } from '../src/prisma/prisma.service';
 
 const prisma = new PrismaService();
 
+async function getOrCreateRole(code: string, label: string) {
+  let r = await prisma.role.findFirst({ where: { code } });
+  if (!r) {
+    r = await prisma.role.create({
+      data: {
+        code,
+        label,
+        system: true,
+        locked: code === 'SUPER_ADMIN',
+      },
+    });
+  }
+  return r;
+}
+
 async function main() {
+  const adminRole = await getOrCreateRole('ADMIN', 'Admin');
+  const devRole = await getOrCreateRole('DEV', 'Développeur');
+  const docRole = await getOrCreateRole('DOC', 'Responsable Doc');
+  const leadRole = await getOrCreateRole('LEAD', 'Lead Démo');
+
   const email = (process.env.ADMIN_EMAIL ?? 'admin@shoya.local').toLowerCase();
   const password = process.env.ADMIN_PASSWORD ?? randomBytes(9).toString('base64url');
   let admin = await prisma.user.findUnique({ where: { email } });
   if (!admin) {
-    admin = await prisma.user.create({ data: { email, name: process.env.ADMIN_NAME ?? 'Kevin', role: 'ADMIN', passwordHash: await bcrypt.hash(password, 11) } });
+    admin = await prisma.user.create({ data: { email, name: process.env.ADMIN_NAME ?? 'Kevin', roleId: adminRole.id, passwordHash: await bcrypt.hash(password, 11) } });
     console.log(`Compte admin créé : ${email} / ${password}`);
     console.log('→ Changez ce mot de passe et activez la double authentification à la première connexion.');
   } else {
@@ -28,9 +48,9 @@ async function main() {
     return;
   }
   const hash = await bcrypt.hash('Demo-mot-de-passe-1', 11);
-  const rado = await prisma.user.create({ data: { email: 'dev1@shoya.local', name: 'Dev Démo', role: 'DEV', githubLogin: 'dev-demo', passwordHash: hash } });
-  const doc = await prisma.user.create({ data: { email: 'doc@shoya.local', name: 'Responsable Doc', role: 'DOC', passwordHash: hash } });
-  await prisma.user.create({ data: { email: 'lead@shoya.local', name: 'Lead Démo', role: 'LEAD', passwordHash: hash } });
+  const rado = await prisma.user.create({ data: { email: 'dev1@shoya.local', name: 'Dev Démo', roleId: devRole.id, githubLogin: 'dev-demo', passwordHash: hash } });
+  const doc = await prisma.user.create({ data: { email: 'doc@shoya.local', name: 'Responsable Doc', roleId: docRole.id, passwordHash: hash } });
+  await prisma.user.create({ data: { email: 'lead@shoya.local', name: 'Lead Démo', roleId: leadRole.id, passwordHash: hash } });
 
   const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
   const cycle = await prisma.cycle.create({ data: { number: 1, startDate: new Date(today.getTime() - 14 * 86400000), endDate: new Date(today.getTime() + 27 * 86400000), goal: 'Wallet : retraits et historique' } });

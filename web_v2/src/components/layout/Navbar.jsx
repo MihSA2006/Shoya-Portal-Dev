@@ -7,9 +7,7 @@ import { Link } from 'react-router-dom';
 import Logo from '../ui/Logo';
 import Popover from '../ui/Popover';
 import useTheme from '../../hooks/useTheme';
-
-// Replace with real user data.
-const USER = { name: 'Fanomezantsoa Mickael', role: 'Développeur', initials: 'FM' };
+import { useAuth } from '../../context/authContext';
 
 const INITIAL_NOTIFS = [
   { id: 1, title: "Nouvelle version de l'API", text: 'La v2.8.0 est disponible dans la documentation.', time: 'Il y a 5 min', unread: true },
@@ -25,6 +23,21 @@ const PROFILE_LINKS = [
 
 export default function Navbar({ onMenuClick }) {
   const { theme, toggle } = useTheme();
+  const { user, logout } = useAuth();
+
+  const currentUser = {
+    name: user?.name || 'Utilisateur',
+    role: user?.role || 'Membre',
+    initials: user?.name
+      ? user.name
+          .split(' ')
+          .map((n) => n[0])
+          .slice(0, 2)
+          .join('')
+          .toUpperCase()
+      : 'U',
+  };
+
   const [notifs, setNotifs] = useState(INITIAL_NOTIFS);
   const searchRef = useRef(null);
   const unreadCount = notifs.filter((n) => n.unread).length;
@@ -153,11 +166,11 @@ export default function Navbar({ onMenuClick }) {
           trigger={({ open, toggle: t }) => (
             <button onClick={t} aria-expanded={open} className="flex items-center gap-3 px-1.5 py-1 hover:bg-[var(--surface-2)] transition-colors">
               <span className="grid h-10 w-10 place-items-center border border-[var(--accent)] bg-[var(--accent-tint)] font-display text-sm font-semibold text-[var(--accent)]">
-                {USER.initials}
+                {currentUser.initials}
               </span>
               <span className="hidden text-left leading-tight lg:block">
-                <span className="block text-sm font-medium text-[var(--text)]">{USER.name}</span>
-                <span className="block text-xs text-[var(--text-muted)]">{USER.role}</span>
+                <span className="block text-sm font-medium text-[var(--text)]">{currentUser.name}</span>
+                <span className="block text-xs text-[var(--text-muted)]">{currentUser.role}</span>
               </span>
               <ChevronDown size={16} className={`hidden text-[var(--text-muted)] transition-transform lg:block ${open ? 'rotate-180' : ''}`} />
             </button>
@@ -166,8 +179,8 @@ export default function Navbar({ onMenuClick }) {
           {({ close }) => (
             <div>
               <div className="px-4 py-3 border-b border-[var(--border)]">
-                <p className="text-sm font-semibold text-[var(--text)]">{USER.name}</p>
-                <p className="text-xs text-[var(--text-muted)]">{USER.role}</p>
+                <p className="text-sm font-semibold text-[var(--text)]">{currentUser.name}</p>
+                <p className="text-xs text-[var(--text-muted)]">{currentUser.role}</p>
               </div>
               <ul className="py-1">
                 {PROFILE_LINKS.map(({ label, icon: Icon, to }) => (
@@ -183,13 +196,16 @@ export default function Navbar({ onMenuClick }) {
                 ))}
               </ul>
               <div className="border-t border-[var(--border)] py-1">
-                <Link
-                  to="/login"
-                  onClick={close}
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    logout();
+                  }}
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-[var(--text-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--accent)] transition-colors"
                 >
                   <LogOut size={17} strokeWidth={1.75} /> Se déconnecter
-                </Link>
+                </button>
               </div>
             </div>
           )}

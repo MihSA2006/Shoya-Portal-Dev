@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle, Ban, Check, ShieldCheck, UserCheck, X } from 'lucide-react';
+import { AlertTriangle, Ban, Check, KeyRound, ShieldCheck, ShieldOff, UserCheck, X } from 'lucide-react';
 import { ROLES } from '../../constants/roles';
 
 /** Right-side panel for a user's role, permissions, and account status. */
-export default function UserDetailPanel({ user, onDisable, onReactivate, onCancel }) {
+export default function UserDetailPanel({ user, onDisable, onReactivate, onResetPassword, onReset2fa, onCancel }) {
   const role = ROLES[user.role];
   const RoleIcon = role.icon;
   const [confirmed, setConfirmed] = useState(false);
@@ -87,7 +87,7 @@ export default function UserDetailPanel({ user, onDisable, onReactivate, onCance
               <img src={`${import.meta.env.BASE_URL}profile.png`} alt="" className="h-11 w-11 shrink-0 border-radius-full border-[var(--border-strong)] object-cover" />
               <div className="min-w-0 text-sm">
                 <p className="truncate font-medium text-[var(--text)]">{user.name}</p>
-                <p className="truncate text-xs text-[var(--text-muted)]">@{user.username}</p>
+                {user.githubUsername && <p className="truncate text-xs text-[var(--text-muted)]">@{user.githubUsername}</p>}
                 <p className="truncate text-xs text-[var(--text-soft)]">{user.email}</p>
               </div>
             </div>
@@ -120,6 +120,28 @@ export default function UserDetailPanel({ user, onDisable, onReactivate, onCance
           </div>
         </section>
       )}
+
+      <section className="cut-frame [--frame-bg:var(--surface)]">
+        <div className="space-y-3 p-5">
+          <h2 className="font-display text-lg font-semibold text-[var(--text)]">Sécurité du compte</h2>
+          <button
+            type="button"
+            onClick={() => onResetPassword(user.id)}
+            className="flex h-10 w-full items-center justify-center gap-2 border border-[var(--border-strong)] px-3 text-sm text-[var(--text-soft)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <KeyRound size={16} /> Réinitialiser le mot de passe
+          </button>
+          {user.twoFactor && (
+            <button
+              type="button"
+              onClick={() => onReset2fa(user.id)}
+              className="flex h-10 w-full items-center justify-center gap-2 border border-[var(--danger)] px-3 text-sm text-[var(--danger)] transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]"
+            >
+              <ShieldOff size={16} /> Réinitialiser la 2FA
+            </button>
+          )}
+        </div>
+      </section>
     </aside>
   );
 }

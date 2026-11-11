@@ -1,10 +1,70 @@
-import { Body, Controller, ForbiddenException, Get, Global, Header, HttpCode, Injectable, Module, Param, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Global,
+  Header,
+  HttpCode,
+  Injectable,
+  Module,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { basename, extname, join } from 'path';
+import { existsSync, mkdirSync } from 'fs';
+import { Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActivityService } from '../activity/activity';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { day, found, int, need, oneOf, str } from '../common/http';
 import { AbsenceType } from '../generated/prisma/enums';
 import { RequirePermission } from '../permissions/require-permission.decorator';
+
+const UPLOAD_DIR = join(process.cwd(), 'uploads', 'absences');
+if (!existsSync(UPLOAD_DIR)) {
+  mkdirSync(UPLOAD_DIR, { recursive: true });
+}
+
+const absenceStorage = diskStorage({
+  destination: (_req, _file, cb) => {
+    if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
+    cb(null, UPLOAD_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const ext = extname(file.originalname).toLowerCase();
+    const cleanBase = file.originalname
+      .replace(ext, '')
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .slice(0, 40);
+    const unique = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    cb(null, `${cleanBase}-${unique}${ext}`);
+  },
+});
+
+const absenceFileFilter = (_req: any, file: Express.Multer.File, cb: any) => {
+  const allowed = ['.pdf', '.png', '.jpg', '.jpeg'];
+  const ext = extname(file.originalname).toLowerCase();
+  if (!allowed.includes(ext)) {
+    return cb(
+      new BadRequestException(
+        `Format de fichier non supporté (${ext}). Formats autorisés : PDF, PNG, JPG, JPEG.`
+      ),
+      false
+    );
+  }
+  cb(null, true);
+};
 
 const TYPES = Object.values(AbsenceType) as AbsenceType[];
 export const ABSENCE_LABEL: Record<AbsenceType, string> = { CONGE: 'Congé', MALADIE: 'Maladie', PERMISSION: 'Permission', AUTRE: 'Autre' };
@@ -50,19 +110,27 @@ export class AbsencesController {
       id: a.id,
       user: a.user,
       userId: a.userId,
+      employeeId: a.userId,
       type: full ? a.type : 'AUTRE',
       typeLabel: full ? ABSENCE_LABEL[a.type as AbsenceType] : 'Absent',
       startDate: toDay(a.startDate),
       endDate: toDay(a.endDate),
-      halfDay: a.halfDay,
+      fullDay: a.fullDay ?? !a.halfDay,
+      halfDay: a.halfDay ?? !a.fullDay,
+      startTime: a.startTime ?? null,
+      endTime: a.endTime ?? null,
       days: workingDays(a.startDate, a.endDate, a.halfDay),
       reason: full ? a.reason : null,
+      attachment: full ? a.attachment : null,
+      attachmentUrl: full && a.attachment ? `/api/absences/attachments/${encodeURIComponent(a.attachment)}` : null,
+      validatorId: a.validatorId ?? null,
       status: a.status,
       statusLabel: STATUS_LABEL[a.status as keyof typeof STATUS_LABEL],
       reviewer: a.reviewer ?? null,
       reviewNote: full ? a.reviewNote : null,
       reviewedAt: a.reviewedAt,
       createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
     };
   }
 
@@ -96,7 +164,8 @@ export class AbsencesController {
     const endDate = b.endDate ? day(b.endDate, 'Date de fin') : startDate;
     need(endDate >= startDate, 'La date de fin doit être après la date de début');
     need(endDate.getTime() - startDate.getTime() <= 120 * 86400000, 'Une absence ne peut pas dépasser 120 jours');
-    const halfDay = !!b.halfDay;
+    const fullDay = b.fullDay !== undefined ? !!b.fullDay : (b.halfDay !== undefined ? !b.halfDay : true);
+    const halfDay = b.halfDay !== undefined ? !!b.halfDay : !fullDay;
     need(!halfDay || startDate.getTime() === endDate.getTime(), "La demi-journée ne s'applique qu'à un seul jour");
     const overlap = await this.prisma.absence.findFirst({ where: { userId, status: { in: ['PENDING', 'APPROVED'] }, startDate: { lte: endDate }, endDate: { gte: startDate } } });
     need(!overlap, `Une absence existe déjà sur cette période (${toDay(overlap?.startDate ?? startDate)} → ${toDay(overlap?.endDate ?? endDate)})`);
@@ -107,8 +176,13 @@ export class AbsencesController {
         type: oneOf(b.type ?? 'CONGE', TYPES, "Type d'absence"),
         startDate,
         endDate,
+        fullDay,
         halfDay,
+        startTime: str(b.startTime, 'Heure de début', { optional: true, max: 10 }) ?? null,
+        endTime: str(b.endTime, 'Heure de fin', { optional: true, max: 10 }) ?? null,
         reason: str(b.reason, 'Motif', { optional: true, max: 500 }) ?? null,
+        attachment: str(b.attachment, 'Justificatif', { optional: true, max: 255 }) ?? null,
+        validatorId: str(b.validatorId, 'Validateur', { optional: true, max: 100 }) ?? null,
         status: autoApprove ? 'APPROVED' : 'PENDING',
         reviewerId: autoApprove ? me.id : null,
         reviewedAt: autoApprove ? new Date() : null,
@@ -159,6 +233,126 @@ export class AbsencesController {
     await this.prisma.absence.update({ where: { id: a.id }, data: { status: 'CANCELLED' } });
     await this.activity.log({ type: 'absence.cancelled', message: `Absence de ${a.user.name} (${toDay(a.startDate)} → ${toDay(a.endDate)}) annulée`, actorId: me.id });
     return { ok: true };
+  }
+
+  @Patch(':id')
+  async update(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const a = found(await this.prisma.absence.findUnique({ where: { id: int(id, 'id') }, include: { user: true } }), 'Absence');
+    const own = a.userId === me.id;
+    need(own || me.role === 'ADMIN', "Vous ne pouvez modifier que vos propres absences");
+    need(a.status === 'PENDING' || me.role === 'ADMIN', "Seule une demande en attente peut être modifiée");
+
+    const startDate = b.startDate ? day(b.startDate, 'Date de début') : a.startDate;
+    const endDate = b.endDate ? day(b.endDate, 'Date de fin') : (b.startDate ? startDate : a.endDate);
+    need(endDate >= startDate, 'La date de fin doit être après la date de début');
+    need(endDate.getTime() - startDate.getTime() <= 120 * 86400000, 'Une absence ne peut pas dépasser 120 jours');
+
+    const fullDay = b.fullDay !== undefined ? !!b.fullDay : (b.halfDay !== undefined ? !b.halfDay : a.fullDay);
+    const halfDay = b.halfDay !== undefined ? !!b.halfDay : !fullDay;
+    need(!halfDay || startDate.getTime() === endDate.getTime(), "La demi-journée ne s'applique qu'à un seul jour");
+
+    const overlap = await this.prisma.absence.findFirst({
+      where: {
+        id: { not: a.id },
+        userId: a.userId,
+        status: { in: ['PENDING', 'APPROVED'] },
+        startDate: { lte: endDate },
+        endDate: { gte: startDate },
+      },
+    });
+    need(!overlap, `Une autre absence existe déjà sur cette période (${toDay(overlap?.startDate ?? startDate)} → ${toDay(overlap?.endDate ?? endDate)})`);
+
+    const data: any = {};
+    if (b.type !== undefined) data.type = oneOf(b.type, TYPES, "Type d'absence");
+    data.startDate = startDate;
+    data.endDate = endDate;
+    data.fullDay = fullDay;
+    data.halfDay = halfDay;
+    if (b.startTime !== undefined) data.startTime = str(b.startTime, 'Heure de début', { optional: true, max: 10 }) ?? null;
+    if (b.endTime !== undefined) data.endTime = str(b.endTime, 'Heure de fin', { optional: true, max: 10 }) ?? null;
+    if (b.reason !== undefined) data.reason = str(b.reason, 'Motif', { optional: true, max: 500 }) ?? null;
+    if (b.attachment !== undefined) data.attachment = str(b.attachment, 'Justificatif', { optional: true, max: 255 }) ?? null;
+    if (b.validatorId !== undefined) data.validatorId = str(b.validatorId, 'Validateur', { optional: true, max: 100 }) ?? null;
+
+    const updated = await this.prisma.absence.update({
+      where: { id: a.id },
+      data,
+      include: { user: { select: { id: true, name: true } }, reviewer: { select: { id: true, name: true } } },
+    });
+
+    await this.activity.log({
+      type: 'absence.updated',
+      message: `Absence de ${a.user.name} mise à jour`,
+      actorId: me.id,
+      data: { absenceId: a.id },
+    });
+
+    return this.shape(updated, me);
+  }
+
+  @Delete(':id')
+  @HttpCode(200)
+  async delete(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    const a = found(await this.prisma.absence.findUnique({ where: { id: int(id, 'id') }, include: { user: true } }), 'Absence');
+    const own = a.userId === me.id;
+    need(own || me.role === 'ADMIN', "Vous ne pouvez supprimer que vos propres absences");
+    if (a.status === 'PENDING') {
+      await this.prisma.absence.delete({ where: { id: a.id } });
+      await this.activity.log({ type: 'absence.deleted', message: `Demande d'absence de ${a.user.name} supprimée`, actorId: me.id });
+      return { ok: true, deleted: true };
+    }
+    need(['APPROVED'].includes(a.status), 'Cette absence est déjà close');
+    if (own && me.role !== 'ADMIN') need(a.startDate > todayUtc(), "Une absence validée déjà commencée ne peut être annulée que par l'admin");
+    await this.prisma.absence.update({ where: { id: a.id }, data: { status: 'CANCELLED' } });
+    await this.activity.log({ type: 'absence.cancelled', message: `Absence de ${a.user.name} annulée`, actorId: me.id });
+    return { ok: true, cancelled: true };
+  }
+
+  /** Téléversement d'un justificatif pour une absence. */
+  @Post('upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: absenceStorage,
+      fileFilter: absenceFileFilter,
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10 Mo
+    }),
+  )
+  uploadAttachment(@CurrentUser() me: AuthUser, @UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('Aucun fichier fourni');
+    return {
+      filename: file.filename,
+      originalName: file.originalname,
+      size: file.size,
+      mimetype: file.mimetype,
+      url: `/api/absences/attachments/${encodeURIComponent(file.filename)}`,
+    };
+  }
+
+  /** Récupération sécurisée d'un justificatif téléversé. */
+  @Get('attachments/:filename')
+  async getAttachment(
+    @CurrentUser() me: AuthUser,
+    @Param('filename') filename: string,
+    @Res() res: Response,
+  ) {
+    const safeName = basename(filename);
+    const filePath = join(UPLOAD_DIR, safeName);
+    if (!existsSync(filePath)) {
+      throw new NotFoundException('Fichier introuvable');
+    }
+
+    // Sécurité : l'admin et les leads ont accès à tous les justificatifs,
+    // sinon l'utilisateur doit être le propriétaire de l'absence rattachée.
+    if (!['ADMIN', 'LEAD'].includes(me.role)) {
+      const absence = await this.prisma.absence.findFirst({
+        where: { attachment: safeName, userId: me.id },
+      });
+      if (!absence) {
+        throw new ForbiddenException("Vous n'êtes pas autorisé à consulter ce justificatif");
+      }
+    }
+
+    return res.sendFile(filePath);
   }
 
   /** Historique exportable (CSV, ouverture directe dans Excel). */

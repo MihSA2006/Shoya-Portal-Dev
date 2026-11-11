@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, Clock, Paperclip, X } from 'lucide-react';
+import { CalendarDays, Clock, Paperclip, X } from 'lucide-react';
 import { ABSENCE_TYPES, DEFAULT_HOURS, EMPLOYEES, VALIDATORS } from '../../../constants/absences';
 import { findConflict, formatDuration } from '../../../utils/absences';
 import { countWorkingDays, hoursBetween, todayISO } from '../../../utils/calendar';
+import Dropdown from '../../ui/Dropdown';
 import EmployeePicker from './EmployeePicker';
 
 const buildInitial = (initial, prefill) => ({
-  employeeId: initial?.employeeId ?? '',
+  employeeId: initial?.employeeId ?? prefill?.employeeId ?? '',
   type: initial?.type ?? 'conge',
   startDate: initial?.startDate ?? prefill?.startDate ?? todayISO(),
   endDate: initial?.endDate ?? prefill?.endDate ?? prefill?.startDate ?? todayISO(),
@@ -15,6 +16,7 @@ const buildInitial = (initial, prefill) => ({
   endTime: initial?.endTime ?? DEFAULT_HOURS.end,
   reason: initial?.reason ?? '',
   attachment: initial?.attachment ?? null,
+  file: null,
   validatorId: initial?.validatorId ?? '',
 });
 
@@ -50,17 +52,20 @@ const Block = ({ label, htmlFor, required, optional, error, children }) => (
 );
 
 const Select = ({ id, value, onChange, options, placeholder, icon: Icon, invalid }) => (
-  <span className={`field ${invalid ? '!border-[var(--danger)]' : ''}`}>
-    {Icon && <Icon className="shrink-0 text-[var(--accent)]" size={16} />}
-    <select id={id} value={value} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)}>
-      {placeholder && <option value="">{placeholder}</option>}
-      {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-    </select>
-    <ChevronDown className="pointer-events-none shrink-0 text-[var(--text-muted)]" size={16} />
-  </span>
+  <Dropdown
+    id={id}
+    value={value}
+    onChange={onChange}
+    options={[
+      ...(placeholder ? [{ value: '', label: placeholder }] : []),
+      ...options.map(({ id: optionId, label }) => ({ value: optionId, label })),
+    ]}
+    className={`w-full ${invalid ? '[--frame-border:var(--danger)]' : ''}`}
+    icon={Icon}
+  />
 );
 
-const AbsenceForm = ({ initial, prefill, absences, submitLabel, onSubmit, onCancel }) => {
+const AbsenceForm = ({ initial, prefill, absences, employees = EMPLOYEES, submitLabel, onSubmit, onCancel }) => {
   const [values, setValues] = useState(() => buildInitial(initial, prefill));
   const [errors, setErrors] = useState({});
   const fileRef = useRef(null);
@@ -93,7 +98,7 @@ const AbsenceForm = ({ initial, prefill, absences, submitLabel, onSubmit, onCanc
     <form className="flex h-full flex-col" onSubmit={submit} noValidate>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
         <Block label="Collaborateur" htmlFor="abs-employee" required error={errors.employeeId}>
-          <EmployeePicker id="abs-employee" value={values.employeeId} employees={EMPLOYEES}
+          <EmployeePicker id="abs-employee" value={values.employeeId} employees={employees}
             invalid={Boolean(errors.employeeId)} onChange={(v) => set('employeeId', v)} />
         </Block>
 
@@ -156,8 +161,21 @@ const AbsenceForm = ({ initial, prefill, absences, submitLabel, onSubmit, onCanc
         </Block>
 
         <Block label="Justificatif" htmlFor="abs-file" optional>
-          <input id="abs-file" ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg" className="sr-only"
-            onChange={(e) => set('attachment', e.target.files?.[0]?.name ?? null)} />
+          <input
+            id="abs-file"
+            ref={fileRef}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg"
+            className="sr-only"
+            onChange={(e) => {
+              const selectedFile = e.target.files?.[0] ?? null;
+              setValues((prev) => ({
+                ...prev,
+                attachment: selectedFile ? selectedFile.name : null,
+                file: selectedFile,
+              }));
+            }}
+          />
           <div className="field justify-between">
             <button className="flex items-center gap-2 text-sm text-[var(--accent)] hover:underline" type="button" onClick={() => fileRef.current?.click()}>
               <Paperclip size={15} />
@@ -166,7 +184,14 @@ const AbsenceForm = ({ initial, prefill, absences, submitLabel, onSubmit, onCanc
             {values.attachment ? (
               <span className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-soft)]">
                 <span className="truncate">{values.attachment}</span>
-                <button type="button" onClick={() => { set('attachment', null); if (fileRef.current) fileRef.current.value = ''; }} aria-label="Retirer le justificatif">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValues((prev) => ({ ...prev, attachment: null, file: null }));
+                    if (fileRef.current) fileRef.current.value = '';
+                  }}
+                  aria-label="Retirer le justificatif"
+                >
                   <X size={14} />
                 </button>
               </span>

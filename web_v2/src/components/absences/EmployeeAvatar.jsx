@@ -7,7 +7,7 @@ const EmployeeAvatar = ({ employee, size = 'md' }) => (
     className={`grid shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--accent-tint)] font-semibold text-[var(--text)] ${SIZES[size]}`}
     aria-hidden="true"
   >
-    {getInitials(employee?.label)}
+    {getInitials(employee?.label || employee?.name || '?')}
   </span>
 );
 

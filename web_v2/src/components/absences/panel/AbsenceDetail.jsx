@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CalendarSearch, Check, Pencil, Trash2, X } from 'lucide-react';
+import { CalendarSearch, Check, Download, Loader2, Pencil, Trash2, X } from 'lucide-react';
+import { absencesApi } from '../../../api/absences.api';
 import { EMPLOYEES_BY_ID, VALIDATORS_BY_ID } from '../../../constants/absences';
 import { formatDuration } from '../../../utils/absences';
 import { formatDate, formatDateRange } from '../../../utils/calendar';
@@ -18,8 +19,20 @@ const AbsenceDetail = ({ absence: a, startRejecting = false, onApprove, onReject
   const [rejecting, setRejecting] = useState(startRejecting);
   const [note, setNote] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const employee = EMPLOYEES_BY_ID[a.employeeId];
+  const [downloading, setDownloading] = useState(false);
+  const employee = EMPLOYEES_BY_ID[a.employeeId] || a.employee || { label: a.employeeName || a.user?.name || 'Collaborateur', role: 'Membre' };
   const pending = a.status === 'pending';
+
+  const handleDownloadAttachment = async (filename) => {
+    try {
+      setDownloading(true);
+      await absencesApi.downloadAttachment(filename);
+    } catch (err) {
+      console.error('Erreur téléchargement justificatif:', err);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -43,13 +56,26 @@ const AbsenceDetail = ({ absence: a, startRejecting = false, onApprove, onReject
           <Row label="Période"><span className="block">{formatDateRange(a.startDate, a.endDate)}</span></Row>
           <Row label="Horaires">{a.fullDay ? 'Journée entière' : `${a.startTime} – ${a.endTime}`}</Row>
           <Row label="Soumise le">{formatDate(a.submittedAt)}</Row>
-          <Row label="Validateur">{VALIDATORS_BY_ID[a.validatorId]?.label ?? '—'}</Row>
+          <Row label="Validateur">{VALIDATORS_BY_ID[a.validatorId]?.label ?? a.validatorName ?? a.reviewer?.name ?? '—'}</Row>
         </dl>
 
         <dl className="space-y-4">
           <Row label="Motif"><p className="whitespace-pre-line text-[var(--text-soft)]">{a.reason}</p></Row>
           <Row label="Justificatif">
-            {a.attachment ? <span className="text-[var(--accent)]">{a.attachment}</span> : <span className="text-[var(--text-muted)]">Aucun justificatif</span>}
+            {a.attachment ? (
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-left font-medium text-[var(--accent)] hover:underline"
+                onClick={() => handleDownloadAttachment(a.attachment)}
+                disabled={downloading}
+                title="Télécharger le justificatif"
+              >
+                {downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+                <span className="truncate">{a.attachment}</span>
+              </button>
+            ) : (
+              <span className="text-[var(--text-muted)]">Aucun justificatif</span>
+            )}
           </Row>
           {!pending && a.decidedAt && (
             <Row label={a.status === 'approved' ? 'Validée le' : 'Refusée le'}>

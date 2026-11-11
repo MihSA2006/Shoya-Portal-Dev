@@ -9,8 +9,9 @@ import AbsenceDetail from '../components/absences/panel/AbsenceDetail';
 import AbsenceForm from '../components/absences/panel/AbsenceForm';
 import AbsencePanel from '../components/absences/panel/AbsencePanel';
 import DayAbsences from '../components/absences/panel/DayAbsences';
-import { DEFAULT_REQUEST_FILTERS, EMPLOYEES } from '../constants/absences';
+import { DEFAULT_REQUEST_FILTERS } from '../constants/absences';
 import useAbsences from '../hooks/useAbsences';
+import { useAuth } from '../hooks/useAuth';
 import {
   absencesToCsv, computeStats, downloadCsv, filterRequests, nextAbsence, overlaps, visibleOnCalendar,
 } from '../utils/absences';
@@ -22,14 +23,15 @@ const DEFAULT_CALENDAR = { view: 'month', cursor: todayISO(), employee: 'all', t
 
 const Absences = () => {
   const loading = useInitialSkeleton();
-  const { absences, addAbsence, updateAbsence, decide, removeAbsence } = useAbsences();
+  const { user: currentUser } = useAuth();
+  const { absences, employees, addAbsence, updateAbsence, decide, removeAbsence } = useAbsences();
   const [calendar, setCalendar] = useState(DEFAULT_CALENDAR);
   const [filters, setFilters] = useState(DEFAULT_REQUEST_FILTERS);
   const [panel, setPanel] = useState(null); // { mode: 'create' | 'edit' | 'detail' | 'day', … }
   const [notice, setNotice] = useState(null);
 
   const today = todayISO();
-  const stats = useMemo(() => computeStats(absences, EMPLOYEES.length, today), [absences, today]);
+  const stats = useMemo(() => computeStats(absences, employees.length, today), [absences, employees, today]);
   const upcoming = useMemo(() => nextAbsence(absences, today), [absences, today]);
   const requests = useMemo(() => filterRequests(absences, filters, today), [absences, filters, today]);
 
@@ -41,40 +43,60 @@ const Absences = () => {
 
   const notify = (message, tone = 'ok') => setNotice({ message, tone });
   const closePanel = useCallback(() => setPanel(null), []);
-  const openCreate = (prefill) => setPanel({ mode: 'create', prefill });
+  const openCreate = (prefill) => setPanel({ mode: 'create', prefill: { employeeId: currentUser?.id, ...prefill } });
   const openDetail = (id, extra) => setPanel({ mode: 'detail', id, ...extra });
-  const selectRange = useCallback((startDate, endDate) => setPanel({ mode: 'create', prefill: { startDate, endDate } }), []);
+  const selectRange = useCallback((startDate, endDate) => setPanel({ mode: 'create', prefill: { employeeId: currentUser?.id, startDate, endDate } }), [currentUser?.id]);
 
   if (loading) return <AbsencesSkeleton />;
 
   // ── Actions ──
-  const handleCreate = (values) => {
-    const created = addAbsence(values);
-    setCalendar((c) => ({ ...c, cursor: values.startDate }));
-    notify(`Demande ${created.id} soumise.`);
-    openDetail(created.id);
+  const handleCreate = async (values) => {
+    try {
+      const created = await addAbsence(values);
+      setCalendar((c) => ({ ...c, cursor: values.startDate }));
+      notify(`Demande #${created.id} soumise.`);
+      openDetail(created.id);
+    } catch (err) {
+      notify(err.message || 'Erreur lors de la création', 'danger');
+    }
   };
 
-  const handleEdit = (id, values) => {
-    updateAbsence(id, values);
-    notify(`Demande ${id} modifiée.`);
-    openDetail(id);
+  const handleEdit = async (id, values) => {
+    try {
+      await updateAbsence(id, values);
+      notify(`Demande #${id} modifiée.`);
+      openDetail(id);
+    } catch (err) {
+      notify(err.message || 'Erreur lors de la modification', 'danger');
+    }
   };
 
-  const handleApprove = (id) => {
-    decide(id, 'approved');
-    notify(`Demande ${id} approuvée.`);
+  const handleApprove = async (id) => {
+    try {
+      await decide(id, 'approved');
+      notify(`Demande #${id} approuvée.`);
+    } catch (err) {
+      notify(err.message || "Erreur lors de l'approbation", 'danger');
+    }
   };
 
-  const handleReject = (id, note = '') => {
-    decide(id, 'rejected', note);
-    notify(`Demande ${id} refusée.`);
+  const handleReject = async (id, note = '') => {
+    try {
+      await decide(id, 'rejected', note);
+      notify(`Demande #${id} refusée.`);
+    } catch (err) {
+      notify(err.message || 'Erreur lors du refus', 'danger');
+    }
   };
 
-  const handleDelete = (id) => {
-    removeAbsence(id);
-    closePanel();
-    notify(`Demande ${id} supprimée.`);
+  const handleDelete = async (id) => {
+    try {
+      await removeAbsence(id);
+      closePanel();
+      notify(`Demande #${id} supprimée.`);
+    } catch (err) {
+      notify(err.message || 'Erreur lors de la suppression', 'danger');
+    }
   };
 
   const showInCalendar = (date) => {
@@ -102,7 +124,7 @@ const Absences = () => {
   };
 
   // ── Contenu du panneau ──
-  const target = panel?.id ? absences.find((a) => a.id === panel.id) : null;
+  const target = panel?.id ? absences.find((a) => String(a.id) === String(panel.id)) : null;
   let panelTitle = '';
   let panelBody = null;
 
@@ -110,12 +132,12 @@ const Absences = () => {
     panelTitle = 'Déclarer une absence';
     panelBody = (
       <AbsenceForm key={`create-${panel.prefill?.startDate}-${panel.prefill?.endDate}`} prefill={panel.prefill}
-        absences={absences} submitLabel="Soumettre la demande" onSubmit={handleCreate} onCancel={closePanel} />
+        absences={absences} employees={employees} submitLabel="Soumettre la demande" onSubmit={handleCreate} onCancel={closePanel} />
     );
   } else if (panel?.mode === 'edit' && target) {
-    panelTitle = `Modifier ${target.id}`;
+    panelTitle = `Modifier #${target.id}`;
     panelBody = (
-      <AbsenceForm key={`edit-${target.id}`} initial={target} absences={absences} submitLabel="Enregistrer"
+      <AbsenceForm key={`edit-${target.id}`} initial={target} absences={absences} employees={employees} submitLabel="Enregistrer"
         onSubmit={(values) => handleEdit(target.id, values)} onCancel={() => openDetail(target.id)} />
     );
   } else if (panel?.mode === 'detail' && target) {
@@ -144,6 +166,7 @@ const Absences = () => {
           <div className={`grid items-start gap-5 ${panelBody ? '' : 'lg:grid-cols-[minmax(0,1fr)_15rem]'}`}>
             <AbsenceCalendar
               absences={absences}
+              employees={employees}
               state={calendar}
               onState={(patch) => setCalendar((c) => ({ ...c, ...patch }))}
               onSelectRange={selectRange}
@@ -157,6 +180,7 @@ const Absences = () => {
             <AbsenceRequests
               rows={requests}
               filters={filters}
+              employees={employees}
               onFilter={(key, value) => setFilters((f) => ({ ...f, [key]: value }))}
               onReset={() => setFilters(DEFAULT_REQUEST_FILTERS)}
               onExport={handleExport}

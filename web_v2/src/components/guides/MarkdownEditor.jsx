@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { highlightLine } from '../../utils/markdown';
 
 const LINE = 24; // hauteur de ligne (px) : identique pour le gutter, la coloration et le textarea
@@ -28,12 +28,14 @@ const MarkdownEditor = ({ value, onChange, textareaRef, onAction }) => {
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
 
   const lines = value.split('\n');
-  let inFence = false;
-  const rendered = lines.map((line) => {
-    const result = highlightLine(line, inFence);
-    inFence = result.inFence;
-    return result.segments;
-  });
+  const rendered = useMemo(() => {
+    let inFence = false;
+    return lines.map((line) => {
+      const result = highlightLine(line, inFence);
+      inFence = result.inFence;
+      return result.segments;
+    });
+  }, [value]);
 
   const syncScroll = (e) => {
     const { scrollTop, scrollLeft } = e.currentTarget;

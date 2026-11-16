@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Global, Module, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Global, Module, Param, Patch, Post, Query } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActivityService } from '../activity/activity';
@@ -335,7 +335,11 @@ export class ProjectsController {
 
 @Controller()
 export class SectionsGuidesController {
-  constructor(private prisma: PrismaService, private access: AccessService) {}
+  constructor(
+    private prisma: PrismaService,
+    private access: AccessService,
+    private activity: ActivityService,
+  ) {}
 
   @Patch('sections/:id')
   @Roles(...EDITORS)
@@ -380,16 +384,74 @@ export class SectionsGuidesController {
     return { ok: true };
   }
 
+  // ----- Guides -----
+  @Get('guides')
+  async listGuides(@CurrentUser() me: AuthUser, @Query('projectId') projectId?: string) {
+    const ids = await this.access.projectIds(me);
+    const pid = projectId ? int(projectId, 'projectId') : undefined;
+    if (pid) {
+      await this.access.assertProject(me, pid);
+    }
+    const where = {
+      ...(pid ? { projectId: pid } : (ids ? { projectId: { in: ids } } : {})),
+    };
+    return this.prisma.guide.findMany({
+      where,
+      orderBy: [{ projectId: 'asc' }, { order: 'asc' }, { updatedAt: 'desc' }],
+      include: { project: { select: { id: true, name: true, key: true } } },
+    });
+  }
+
+  @Get('guides/:id')
+  async getGuide(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    const g = found(
+      await this.prisma.guide.findUnique({
+        where: { id: int(id, 'id') },
+        include: { project: { select: { id: true, name: true, key: true } } },
+      }),
+      'Guide',
+    );
+    await this.access.assertProject(me, g.projectId);
+    return g;
+  }
+
+  @Post('guides')
+  @Roles(...EDITORS)
+  @RequirePermission('projects.guides.create', 'Créer un guide dans un projet')
+  async createGuide(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
+    const pid = int(b.projectId, 'Projet');
+    await this.access.assertProject(me, pid);
+    const count = await this.prisma.guide.count({ where: { projectId: pid } });
+    const g = await this.prisma.guide.create({
+      data: {
+        projectId: pid,
+        title: str(b.title, 'Titre')!,
+        content: str(b.content, 'Contenu', { optional: true, max: 500000 }) ?? '',
+        order: count,
+      },
+      include: { project: { select: { id: true, name: true, key: true } } },
+    });
+    await this.activity.log({ type: 'guide.created', message: `${me.name} a créé le guide « ${g.title} »`, actorId: me.id, projectId: pid });
+    return g;
+  }
+
   @Patch('guides/:id')
   @Roles(...EDITORS)
   @RequirePermission('guides.update', 'Modifier un guide')
   async updateGuide(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     const g = found(await this.prisma.guide.findUnique({ where: { id: int(id, 'id') } }), 'Guide');
     await this.access.assertProject(me, g.projectId);
-    return this.prisma.guide.update({
+    const updated = await this.prisma.guide.update({
       where: { id: g.id },
-      data: { title: b.title !== undefined ? str(b.title, 'Titre') : undefined, content: b.content !== undefined ? str(b.content, 'Contenu', { optional: true, max: 500000 }) ?? '' : undefined, order: b.order !== undefined ? int(b.order, 'Ordre') : undefined },
+      data: {
+        title: b.title !== undefined ? str(b.title, 'Titre') : undefined,
+        content: b.content !== undefined ? str(b.content, 'Contenu', { optional: true, max: 500000 }) ?? '' : undefined,
+        order: b.order !== undefined ? int(b.order, 'Ordre') : undefined,
+      },
+      include: { project: { select: { id: true, name: true, key: true } } },
     });
+    await this.activity.log({ type: 'guide.updated', message: `${me.name} a mis à jour le guide « ${updated.title} »`, actorId: me.id, projectId: g.projectId });
+    return updated;
   }
 
   @Delete('guides/:id')
@@ -399,6 +461,7 @@ export class SectionsGuidesController {
     const g = found(await this.prisma.guide.findUnique({ where: { id: int(id, 'id') } }), 'Guide');
     await this.access.assertProject(me, g.projectId);
     await this.prisma.guide.delete({ where: { id: g.id } });
+    await this.activity.log({ type: 'guide.deleted', message: `${me.name} a supprimé le guide « ${g.title} »`, actorId: me.id, projectId: g.projectId });
     return { ok: true };
   }
 

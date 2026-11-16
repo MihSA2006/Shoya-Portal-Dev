@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Eye, FileCode2, Maximize2, Minimize2 } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, BookOpen, Columns, Eye, FileCode2, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import { useGuides } from '../../context/guidesContext';
 import { useProjects } from '../../context/ProjectsContext';
 import useMarkdownActions from '../../hooks/useMarkdownActions';
@@ -11,16 +11,17 @@ import MarkdownEditor from '../../components/guides/MarkdownEditor';
 import MarkdownToolbar from '../../components/guides/MarkdownToolbar';
 import StatusPill from '../../components/endpoints/StatusPill';
 
-/** Éditeur Markdown (gauche) + aperçu en temps réel (droite). Remonté par guide grâce à key. */
-const EditorForm = ({ guide, project, related, onSave }) => {
+/** Éditeur Markdown (gauche) + aperçu/consultation (droite). */
+const EditorForm = ({ guide, project, related, onSave, initialMode = 'split' }) => {
   const [title, setTitle] = useState(guide.title);
-  const [content, setContent] = useState(guide.content);
-  const [mode, setMode] = useState('split'); // split | editor | preview
+  const [content, setContent] = useState(guide.content || '');
+  const [mode, setMode] = useState(initialMode); // split | editor | preview
   const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
   const textareaRef = useRef(null);
   const run = useMarkdownActions(textareaRef);
 
-  const dirty = title !== guide.title || content !== guide.content;
+  const dirty = title !== guide.title || content !== (guide.content || '');
 
   // Avertit avant de fermer l'onglet avec des modifications non enregistrées.
   useEffect(() => {
@@ -30,11 +31,19 @@ const EditorForm = ({ guide, project, related, onSave }) => {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const save = (status) => {
+  const save = async (status) => {
     const finalTitle = title.trim() || guide.title;
     setTitle(finalTitle);
-    onSave(guide.id, { title: finalTitle, content, status });
-    setNotice(status === 'published' ? 'Guide publié.' : 'Brouillon enregistré.');
+    setSaving(true);
+    setNotice('');
+    try {
+      await onSave(guide.id, { title: finalTitle, content, status });
+      setNotice(status === 'published' ? 'Guide publié.' : 'Brouillon enregistré.');
+    } catch (err) {
+      setNotice(`Erreur : ${err?.message || 'Impossible d’enregistrer le guide'}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const edit = (setter) => (value) => { setter(value); setNotice(''); };
@@ -44,37 +53,102 @@ const EditorForm = ({ guide, project, related, onSave }) => {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Link to="/guides" className="inline-flex items-center gap-2 text-sm text-[var(--text-soft)] hover:text-[var(--accent)]">
-          <ArrowLeft size={16} /> Guides
-        </Link>
-        <input
-          value={title}
-          onChange={(e) => edit(setTitle)(e.target.value)}
-          aria-label="Titre du guide"
-          maxLength={80}
-          className="min-w-[12rem] flex-1 border-b border-transparent bg-transparent font-display text-2xl font-semibold outline-none focus:border-[var(--accent)]"
-        />
-        <span className="text-sm text-[var(--text-muted)]">Projet : {project?.name ?? 'supprimé'}</span>
-        <StatusPill tone={guide.status === 'published' ? 'accent' : 'admin'} label={guide.status === 'published' ? 'Publié' : 'Brouillon'} />
+      <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <Link
+            to="/guides"
+            className="inline-flex items-center gap-2 text-sm text-[var(--text-soft)] hover:text-[var(--accent)]"
+          >
+            <ArrowLeft size={16} /> Guides
+          </Link>
+          <input
+            value={title}
+            onChange={(e) => edit(setTitle)(e.target.value)}
+            aria-label="Titre du guide"
+            maxLength={80}
+            className="min-w-[12rem] flex-1 border-b border-transparent bg-transparent font-display text-2xl font-semibold outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-[var(--text-muted)]">
+            Projet : <strong className="text-[var(--text)]">{project?.name ?? 'Inconnu'}</strong>
+          </span>
+          <StatusPill
+            tone={guide.status === 'published' ? 'accent' : 'admin'}
+            label={guide.status === 'published' ? 'Publié' : 'Brouillon'}
+          />
+
+          {/* Sélecteur de mode : Consultation / Split / Éditeur */}
+          <div className="flex items-center rounded border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode('preview')}
+              aria-label="Mode consultation"
+              title="Consulter le guide (plein écran)"
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors ${
+                mode === 'preview'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Eye size={14} />
+              <span>Consultation</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('split')}
+              aria-label="Mode double panneau"
+              title="Édition et aperçu côte à côte"
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors ${
+                mode === 'split'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Columns size={14} />
+              <span>Double vue</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('editor')}
+              aria-label="Mode éditeur seul"
+              title="Éditeur Markdown plein écran"
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors ${
+                mode === 'editor'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              <FileCode2 size={14} />
+              <span>Éditeur</span>
+            </button>
+          </div>
+        </div>
       </header>
 
-      <MarkdownToolbar
-        onAction={run}
-        disabled={!showEditor}
-        previewVisible={showPreview}
-        onTogglePreview={() => setMode(mode === 'split' ? 'editor' : 'split')}
-      />
+      {showEditor && (
+        <MarkdownToolbar
+          onAction={run}
+          disabled={!showEditor}
+          previewVisible={showPreview}
+          onTogglePreview={() => setMode(mode === 'split' ? 'editor' : 'split')}
+        />
+      )}
 
-      <div className={`grid gap-4 lg:h-[calc(100dvh-19rem)] lg:min-h-[26rem] ${mode === 'split' ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
+      <div
+        className={`grid gap-4 lg:h-[calc(100dvh-19rem)] lg:min-h-[26rem] ${
+          mode === 'split' ? 'lg:grid-cols-2' : 'lg:grid-cols-1'
+        }`}
+      >
         <EditorPanel icon={FileCode2} title="Markdown" className={`h-[28rem] lg:h-full ${showEditor ? '' : 'hidden'}`}>
           <MarkdownEditor value={content} onChange={edit(setContent)} textareaRef={textareaRef} onAction={run} />
         </EditorPanel>
 
         {showPreview && (
           <EditorPanel
-            icon={Eye}
-            title="Aperçu"
+            icon={mode === 'preview' ? BookOpen : Eye}
+            title={mode === 'preview' ? 'Consultation du guide' : 'Aperçu en temps réel'}
             className="h-[28rem] lg:h-full"
             actions={
               <button
@@ -98,6 +172,7 @@ const EditorForm = ({ guide, project, related, onSave }) => {
         status={guide.status}
         updatedAt={guide.updatedAt}
         notice={dirty ? '' : notice}
+        saving={saving}
         onSaveDraft={() => save('draft')}
         onPublish={() => save('published')}
       />
@@ -107,23 +182,62 @@ const EditorForm = ({ guide, project, related, onSave }) => {
 
 const GuideEditor = () => {
   const { guideId } = useParams();
-  const { guides, saveGuide } = useGuides();
-  const { projects } = useProjects();
-  const guide = guides.find((g) => g.id === guideId);
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get('mode') || 'split';
 
-  if (!guide) {
+  const { guides, loading, saveGuide, getGuide } = useGuides();
+  const { projects } = useProjects();
+
+  const [localGuide, setLocalGuide] = useState(null);
+  const [fetching, setFetching] = useState(false);
+
+  const guide = guides.find((g) => String(g.id) === String(guideId)) || localGuide;
+
+  useEffect(() => {
+    if (!guide && guideId) {
+      setFetching(true);
+      getGuide(guideId)
+        .then((g) => setLocalGuide(g))
+        .finally(() => setFetching(false));
+    }
+  }, [guide, guideId, getGuide]);
+
+  if (loading || fetching) {
     return (
-      <div className="space-y-3">
-        <h1 className="font-display text-3xl font-semibold">Guide introuvable</h1>
-        <Link to="/guides" className="text-sm text-[var(--accent)] underline">Retour aux guides</Link>
+      <div className="flex items-center justify-center gap-3 py-20 text-sm text-[var(--text-muted)]">
+        <Loader2 size={20} className="animate-spin text-[var(--accent)]" />
+        <span>Chargement du guide...</span>
       </div>
     );
   }
 
-  const project = projects.find((p) => p.id === guide.projectId);
-  const related = guides.filter((g) => g.projectId === guide.projectId && g.id !== guide.id);
+  if (!guide) {
+    return (
+      <div className="cut-frame p-8 text-center [--frame-bg:var(--surface)]">
+        <h1 className="font-display text-2xl font-semibold">Guide introuvable</h1>
+        <p className="mt-2 text-sm text-[var(--text-muted)]">Ce guide n'existe pas ou a été supprimé.</p>
+        <Link to="/guides" className="btn btn-primary mt-4 inline-flex">
+          Retour aux guides
+        </Link>
+      </div>
+    );
+  }
 
-  return <EditorForm key={guide.id} guide={guide} project={project} related={related} onSave={saveGuide} />;
+  const project = guide.project || projects.find((p) => Number(p.id) === Number(guide.projectId));
+  const related = guides.filter(
+    (g) => Number(g.projectId) === Number(guide.projectId) && String(g.id) !== String(guide.id)
+  );
+
+  return (
+    <EditorForm
+      key={guide.id}
+      guide={guide}
+      project={project}
+      related={related}
+      initialMode={initialMode}
+      onSave={saveGuide}
+    />
+  );
 };
 
 export default GuideEditor;

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Global, HttpCode, Module, Param, Patch, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Global, HttpCode, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActivityService } from '../activity/activity';
 import { AccessService, EDITORS, PUBLISHERS } from '../common/access';
@@ -51,6 +51,49 @@ function normalizePath(p: string) {
 export class EndpointsController {
   constructor(private prisma: PrismaService, private access: AccessService, private activity: ActivityService, private life: LifecycleService) {}
 
+  @Get()
+  async list(
+    @CurrentUser() me: AuthUser,
+    @Query('projectId') projectId?: string,
+    @Query('sectionId') sectionId?: string,
+    @Query('status') status?: string,
+    @Query('method') method?: string,
+    @Query('q') q?: string,
+  ) {
+    const ids = await this.access.projectIds(me);
+    const pid = projectId ? int(projectId, 'projectId') : undefined;
+    if (pid) await this.access.assertProject(me, pid);
+    const sid = sectionId ? int(sectionId, 'sectionId') : undefined;
+    const term = q ? q.trim().slice(0, 100) : '';
+
+    const where: any = {
+      section: {
+        ...(pid ? { projectId: pid } : ids ? { projectId: { in: ids } } : {}),
+        ...(sid ? { id: sid } : {}),
+      },
+      ...(status && status !== 'all' ? { status: status as EndpointStatus } : {}),
+      ...(method && method !== 'all' ? { method: method as HttpMethod } : {}),
+      ...(term
+        ? {
+            OR: [
+              { title: { contains: term } },
+              { path: { contains: term } },
+              { description: { contains: term } },
+              { section: { name: { contains: term } } },
+            ],
+          }
+        : {}),
+    };
+
+    const endpoints = await this.prisma.endpoint.findMany({
+      where,
+      include: ENDPOINT_INCLUDE,
+      orderBy: [{ section: { projectId: 'asc' } }, { section: { order: 'asc' } }, { order: 'asc' }],
+    });
+
+    return endpoints.map(shapeEndpoint);
+  }
+
   @Get(':id')
   async get(@CurrentUser() me: AuthUser, @Param('id') id: string) {
     const eid = int(id, 'id');
@@ -63,27 +106,104 @@ export class EndpointsController {
   @Roles(...EDITORS)
   @RequirePermission('endpoints.create', 'Créer une fiche endpoint')
   async create(@CurrentUser() me: AuthUser, @Body() b: Record<string, unknown>) {
-    const section = found(await this.prisma.section.findUnique({ where: { id: int(b.sectionId, 'Section') }, include: { project: true } }), 'Section');
-    await this.access.assertProject(me, section.projectId);
+    let sectionId: number;
+    let projectId: number;
+
+    if (b.sectionId !== undefined && b.sectionId !== null && b.sectionId !== '') {
+      sectionId = int(b.sectionId, 'Section');
+      const section = found(await this.prisma.section.findUnique({ where: { id: sectionId }, include: { project: true } }), 'Section');
+      projectId = section.projectId;
+      await this.access.assertProject(me, projectId);
+    } else if (b.projectId !== undefined && (b.section || b.sectionName)) {
+      projectId = int(b.projectId, 'Projet');
+      await this.access.assertProject(me, projectId);
+      const sName = str(b.section || b.sectionName, 'Nom de section')!;
+      let section = await this.prisma.section.findFirst({ where: { projectId, name: sName } });
+      if (!section) {
+        const count = await this.prisma.section.count({ where: { projectId } });
+        section = await this.prisma.section.create({ data: { projectId, name: sName, order: count } });
+      }
+      sectionId = section.id;
+    } else {
+      throw new BadRequestException('Section ou Projet requis');
+    }
+
     const method = oneOf(b.method, METHODS, 'Méthode');
     const path = normalizePath(str(b.path, 'URL')!);
     const version = str(b.version, 'Version', { optional: true }) ?? 'v1';
-    need(!(await this.prisma.endpoint.findFirst({ where: { sectionId: section.id, method, path, version } })), 'Cet endpoint existe déjà dans cette section');
+    need(!(await this.prisma.endpoint.findFirst({ where: { sectionId, method, path, version } })), 'Cet endpoint existe déjà dans cette section');
+
+    const statusVal = b.status && STATUSES.includes(b.status as any) ? (b.status as EndpointStatus) : EndpointStatus.PLANNED;
+
     const e = await this.prisma.endpoint.create({
       data: {
-        sectionId: section.id,
+        sectionId,
         method,
         path,
         version,
-        title: str(b.title, 'Titre')!,
+        title: str(b.title || b.name, 'Titre')!,
         description: str(b.description, 'Description', { optional: true }),
+        authRequired: str(b.authRequired || b.auth, 'Authentification', { optional: true }),
+        status: statusVal,
         ownerId: b.ownerId ? int(b.ownerId, 'Responsable') : me.role === 'DEV' ? me.id : null,
-        order: await this.prisma.endpoint.count({ where: { sectionId: section.id } }),
-        tasks: Array.isArray(b.taskIds) ? { create: (b.taskIds as unknown[]).map((t) => ({ taskId: int(t, 'Tâche') })) } : undefined,
+        order: await this.prisma.endpoint.count({ where: { sectionId } }),
+        tasks: Array.isArray(b.taskIds)
+          ? { create: (b.taskIds as unknown[]).map((t) => ({ taskId: int(t, 'Tâche') })) }
+          : b.taskId
+          ? { create: [{ taskId: int(b.taskId, 'Tâche') }] }
+          : undefined,
       },
     });
+
+    // Paramètres (HEADER, QUERY, PATH, BODY, RESPONSE)
+    if (Array.isArray(b.params) && b.params.length > 0) {
+      const params = validateParams(b.params);
+      const insert = async (list: ParamInput[], parentId: number | null) => {
+        for (const [i, p] of list.entries()) {
+          const row = await this.prisma.parameter.create({
+            data: { endpointId: e.id, parentId, order: i, location: p.location, name: p.name, type: p.type, required: !!p.required, defaultValue: p.defaultValue, constraints: p.constraints, description: p.description },
+          });
+          if (p.children?.length) await insert(p.children.map((c) => ({ ...c, location: p.location })), row.id);
+        }
+      };
+      await insert(params, null);
+    }
+
+    // Exemples
+    if (Array.isArray(b.examples) && b.examples.length > 0) {
+      for (const [i, x] of (b.examples as Record<string, unknown>[]).entries()) {
+        const kind = oneOf(x.kind, KINDS, "Type d'exemple");
+        const raw = str(x.body, 'Contenu JSON', { max: 200000 })!;
+        let pretty = raw;
+        try { pretty = JSON.stringify(JSON.parse(raw), null, 2); } catch {}
+        const httpStatus = x.httpStatus !== undefined && x.httpStatus !== null && x.httpStatus !== '' ? int(x.httpStatus, 'Code HTTP') : null;
+        await this.prisma.example.create({
+          data: { endpointId: e.id, kind, order: i, title: str(x.title, 'Titre', { optional: true, max: 200 }) ?? null, httpStatus, body: pretty },
+        });
+      }
+    }
+
+    // Codes d'erreur
+    if (Array.isArray(b.errorCodes) && b.errorCodes.length > 0) {
+      for (const ec of b.errorCodes as Record<string, unknown>[]) {
+        const code = str(ec.code, 'Code');
+        const message = str(ec.title || ec.message, 'Message') || 'Erreur';
+        if (code) {
+          await this.prisma.errorCode.create({
+            data: {
+              projectId,
+              endpointId: e.id,
+              code,
+              message,
+              explanation: str(ec.description || ec.explanation, 'Explication', { optional: true }),
+            },
+          });
+        }
+      }
+    }
+
     await this.life.refresh(e.id);
-    await this.activity.log({ type: 'endpoint.created', message: `${me.name} a planifié ${method} ${path}`, actorId: me.id, projectId: section.projectId, data: { endpointId: e.id } });
+    await this.activity.log({ type: 'endpoint.created', message: `${me.name} a planifié ${method} ${path}`, actorId: me.id, projectId, data: { endpointId: e.id } });
     return this.get(me, String(e.id));
   }
 

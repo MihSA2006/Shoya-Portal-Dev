@@ -283,6 +283,22 @@ export class ProjectsController {
   }
 
   // ----- Sections -----
+  @Get(':id/sections')
+  async sections(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    const pid = int(id, 'id');
+    await this.access.assertProject(me, pid);
+    return this.prisma.section.findMany({
+      where: { projectId: pid },
+      orderBy: { order: 'asc' },
+      include: {
+        endpoints: {
+          orderBy: { order: 'asc' },
+          select: { id: true, method: true, path: true, title: true, status: true, reviewState: true, version: true, completeness: true },
+        },
+      },
+    });
+  }
+
   @Post(':id/sections')
   @Roles(...EDITORS)
   @RequirePermission('projects.sections.create', 'Créer une section dans un projet')

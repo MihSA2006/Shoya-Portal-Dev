@@ -23,7 +23,7 @@ const EndpointTable = ({ rows, density }) => {
   const pad = density === 'compact' ? 'py-2.5' : 'py-4';
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
       <table className="w-full min-w-[1180px] text-left text-sm">
         <thead>
           <tr className="border-b border-[var(--border)] text-xs text-[var(--text-soft)]">

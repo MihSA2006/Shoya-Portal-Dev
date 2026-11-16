@@ -7,7 +7,7 @@ import { Owner } from './EndpointTable';
 import StatusPill from './StatusPill';
 
 const EndpointCardGrid = ({ rows }) => (
-  <ul className="grid gap-4 p-4 sm:grid-cols-2 2xl:grid-cols-3">
+  <ul className="grid gap-4 p-4 sm:grid-cols-2 2xl:grid-cols-3 lg:min-h-0 lg:flex-1 lg:content-start lg:overflow-y-auto">
     {rows.map((r) => (
       <li key={r.key}>
         <Link to={r.to} className="block h-full border border-[var(--border)] bg-[var(--bg-elevated)] p-4 transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-2)]">

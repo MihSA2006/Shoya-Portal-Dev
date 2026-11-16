@@ -10,7 +10,7 @@ const WorkspaceSidebar = ({ projects, total, online, getCategories, filters, onF
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="lg:sticky lg:top-20 lg:h-[calc(100dvh-5rem)] lg:min-h-0 lg:self-start">
+    <div className="lg:sticky lg:top-20 lg:h-[calc(100dvh-6rem)] lg:min-h-0 lg:self-start">
       <button type="button" onClick={() => setMobileOpen((o) => !o)} aria-expanded={mobileOpen} className="btn btn-outline mb-3 w-full justify-between lg:hidden">
         <span className="flex items-center gap-2"><PanelLeftOpen size={17} /> Espace endpoints</span>
         <ChevronDown size={16} className={mobileOpen ? 'rotate-180' : ''} />

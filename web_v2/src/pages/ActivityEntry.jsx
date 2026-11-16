@@ -62,9 +62,9 @@ const writeFilters = (params, filters, projects) => {
 
 /** Saisie : espace endpoints (sidebar du workspace + liste globale de tous les endpoints). */
 const ActivityEntry = () => {
-  const loading = useInitialSkeleton();
-  const { projects } = useProjects();
-  const { getCategories } = useEndpoints();
+  const skeletonLoading = useInitialSkeleton();
+  const { projects, loading: projectsLoading } = useProjects();
+  const { getCategories, loading: endpointsLoading } = useEndpoints();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -86,7 +86,7 @@ const ActivityEntry = () => {
   const online = projects.some(isConnected);
   const canClear = JSON.stringify(filters) !== JSON.stringify(INITIAL_FILTERS);
 
-  if (loading) return <ActivityEntrySkeleton />;
+  if (skeletonLoading || projectsLoading || endpointsLoading) return <ActivityEntrySkeleton />;
 
   // Toute modification de filtre ramène à la première page.
   const patchFilters = (patch) => {
@@ -103,7 +103,7 @@ const ActivityEntry = () => {
   });
 
   return (
-    <div className="page-content-enter grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="page-content-enter grid gap-6 lg:h-[calc(100dvh-6rem)] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-stretch">
       <WorkspaceSidebar
         projects={projects}
         total={rows.length}
@@ -115,7 +115,7 @@ const ActivityEntry = () => {
         canCreate={projects.length > 0}
       />
 
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-5 lg:flex lg:min-h-0 lg:flex-col">
         <EndpointsHeader online={online} onCreate={create} canCreate={projects.length > 0} />
         <EndpointStats stats={stats} />
 
@@ -132,12 +132,12 @@ const ActivityEntry = () => {
         <EndpointFilters filters={filters} onChange={patchFilters} rows={rows} projects={projects} canClear={canClear} onClear={clearFilters} />
         <QuickChips count={filtered.length} filters={filters} onChange={patchFilters} />
 
-        <div className="floating">
-          <section className="cut-frame" aria-label="Liste des endpoints">
+        <div className="floating min-h-0 lg:flex lg:flex-1 lg:flex-col">
+          <section className="cut-frame min-h-0 lg:flex lg:flex-1 lg:flex-col" aria-label="Liste des endpoints">
             {visible.length === 0 ? (
-              <p className="px-5 py-14 text-center text-sm text-[var(--text-muted)]">
+              <div className="grid flex-1 place-items-center px-5 py-14 text-center text-sm text-[var(--text-muted)]">
                 {rows.length === 0 ? 'Aucun endpoint pour le moment.' : 'Aucun endpoint ne correspond à vos filtres.'}
-              </p>
+              </div>
             ) : view === 'list' ? (
               <EndpointTable rows={visible} density={density} />
             ) : (

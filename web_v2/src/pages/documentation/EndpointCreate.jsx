@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Plus } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Loader2, Plus } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { currentVersion, getEndpointSlug } from '../../utils/documentation';
 import { getBaseUrl } from '../../utils/overview';
 import { endpointPath, slugify } from '../../utils/endpointLinks';
 import { getEndpointDetails } from '../../utils/endpointDetails';
-import { fromDraft, toDraft, validateDraft } from '../../utils/endpointDraft';
+import { buildBodyExample, fromDraft, stringifyExample, toDraft, validateDraft } from '../../utils/endpointDraft';
 import { saveEndpointEdit } from '../../utils/endpointEdits';
 import { buildEndpointExamples } from '../../utils/bodyExamples';
 import { useEndpoints } from '../../context/endpointsContext';
@@ -150,6 +150,7 @@ const EndpointCreate = () => {
   const [taskId, setTaskId] = useState('');
   const [bodyFormat, setBodyFormat] = useState('json');
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
   const project = projects.find((p) => String(p.id) === projectId);
@@ -189,7 +190,7 @@ const EndpointCreate = () => {
 
   const cancel = () => navigate('/activity-entry');
 
-  const save = () => {
+  const save = async () => {
     setSubmitted(true);
     if (Object.keys(issues).length > 0) {
       setTimeout(() => {
@@ -208,35 +209,90 @@ const EndpointCreate = () => {
       return;
     }
 
-    const savedDraft = fromDraft(draft);
-    const categoriesForProject = getCategories(project.id);
-    const duplicatePath = categoriesForProject.some((category) =>
-      category.endpoints.some((endpoint) => endpoint.method === draft.method && endpoint.path === draft.path.trim())
-    );
-    const duplicateName = categoriesForProject.some((category) =>
-      category.endpoints.some((endpoint) => getEndpointSlug(endpoint) === slugify(draft.name))
-    );
-    if (duplicatePath) {
-      setFormError('Un endpoint avec cette méthode et ce chemin existe déjà dans ce projet.');
-      return;
-    }
-    if (duplicateName) {
-      setFormError('Un endpoint avec ce nom existe déjà dans ce projet.');
-      return;
-    }
+    setSubmitting(true);
+    setFormError('');
 
-    const created = addEndpoint({ project, section, ...savedDraft.endpoint });
-    const defaults = getEndpointDetails(project, { ...created.endpoint, category: created.category });
-    const linkedTask = tasks.find((task) => task.id === taskId);
-    saveEndpointEdit(project.id, getEndpointSlug(created.endpoint), {
-      ...savedDraft,
-      details: {
-        ...savedDraft.details,
-        meta: { ...defaults.meta, task: linkedTask?.key ?? null },
-      },
-    });
-    if (linkedTask) linkEndpoint(linkedTask.id, created.endpoint);
-    navigate(endpointPath(project, created.endpoint), { replace: true });
+    try {
+      const headerParams = (draft.headers || []).map((h) => ({
+        location: 'HEADER',
+        name: h.name.trim(),
+        type: h.type || 'string',
+        required: Boolean(h.required),
+        description: h.example ? `Exemple : ${h.example}` : '',
+      }));
+
+      const bodyParams = draft.hasBody && Array.isArray(draft.fields)
+        ? draft.fields.map((f) => ({
+            location: 'BODY',
+            name: f.name.trim(),
+            type: f.type || 'string',
+            required: Boolean(f.required),
+            description: f.description || '',
+            defaultValue: f.example !== undefined ? stringifyExample(f.example) : undefined,
+          }))
+        : [];
+
+      const examples = [];
+      if (draft.hasBody && Array.isArray(draft.fields) && draft.fields.length > 0) {
+        examples.push({
+          kind: 'REQUEST',
+          title: 'Corps de la requête',
+          httpStatus: null,
+          body: JSON.stringify(buildBodyExample(draft.fields), null, 2),
+        });
+      }
+      if (draft.responseExample?.trim()) {
+        examples.push({
+          kind: 'RESPONSE_SUCCESS',
+          title: 'Réponse avec succès',
+          httpStatus: Number(draft.responseStatus) || 200,
+          body: draft.responseExample.trim(),
+        });
+      }
+
+      const errorCodes = (draft.errorList || [])
+        .filter((e) => String(e.code).trim() || e.title.trim())
+        .map((e) => ({
+          code: String(e.code).trim(),
+          title: e.title.trim(),
+          description: e.description.trim(),
+        }));
+
+      const authRequired = draft.auth === 'Aucune'
+        ? null
+        : draft.permission
+        ? `${draft.auth} (Scope: ${draft.permission})`
+        : draft.auth;
+
+      const created = await addEndpoint({
+        project,
+        section,
+        method: draft.method,
+        path: draft.path,
+        name: draft.name,
+        title: draft.name,
+        version: draft.version,
+        status: draft.status,
+        description: draft.description,
+        authRequired,
+        taskId: taskId || undefined,
+        params: [...headerParams, ...bodyParams],
+        examples,
+        errorCodes,
+      });
+
+      const linkedTask = tasks.find((task) => task.id === taskId);
+      if (linkedTask && created?.id) {
+        linkEndpoint(linkedTask.id, created);
+      }
+
+      // Reste sur l'espace de saisie
+      navigate('/activity-entry', { replace: true });
+    } catch (err) {
+      setFormError(err?.message || 'Erreur lors de la création de l’endpoint.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (!project || !draft) {
@@ -262,7 +318,10 @@ const EndpointCreate = () => {
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={cancel} className="btn btn-outline">Annuler</button>
-          <button type="button" onClick={save} className="btn btn-primary"><Check size={17} /> Créer l'endpoint</button>
+          <button type="button" disabled={submitting} onClick={save} className="btn btn-primary inline-flex items-center gap-2">
+            {submitting ? <Loader2 size={16} className="animate-spin" /> : <Check size={17} />}
+            <span>{submitting ? 'Création...' : "Créer l'endpoint"}</span>
+          </button>
         </div>
       </header>
 

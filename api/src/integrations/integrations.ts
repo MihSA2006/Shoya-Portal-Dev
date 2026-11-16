@@ -119,6 +119,12 @@ export class IntegrationsController {
     // Pull Request
     if (event === 'pull_request' && task) {
       const pr = body.pull_request;
+      if (body.action === 'opened') {
+        await this.prisma.taskSubtask.updateMany({
+          where: { taskId: task.id },
+          data: { done: true, autoChecked: true },
+        });
+      }
       if (['opened', 'reopened', 'ready_for_review'].includes(body.action) && !pr.draft) {
         await touch({ status: ['DONE', 'MERGED'].includes(task.status) ? undefined : 'IN_TEST', prNumber: pr.number, prUrl: pr.html_url });
         for (const id of endpoints) await this.life.advance(id, 'IN_TEST');

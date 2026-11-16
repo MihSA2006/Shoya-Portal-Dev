@@ -10,10 +10,43 @@ import { RequirePermission } from '../permissions/require-permission.decorator';
 const STATUSES = Object.values(TaskStatus) as TaskStatus[];
 export const TASK_LABEL: Record<TaskStatus, string> = { TODO: 'À faire', IN_DEV: 'En développement', IN_TEST: 'En test', MERGED: 'Code fusionné', DONE: 'Terminée' };
 
+function parseAcceptanceCriteria(value: unknown) {
+  need(Array.isArray(value), 'Les sous-tâches doivent être une liste');
+  const ids = new Set<string>();
+  return value.map((item, index) => {
+    need(typeof item === 'object' && item !== null && !Array.isArray(item), 'Sous-tâche invalide');
+    const criterion = item as Record<string, unknown>;
+    const text = str(criterion.text, 'Titre de la sous-tâche', { max: 255 }) ?? '';
+    need(text.length > 0, 'Le titre de la sous-tâche est obligatoire');
+    need(criterion.done === undefined || typeof criterion.done === 'boolean', 'État de sous-tâche invalide');
+    need(criterion.autoChecked === undefined || typeof criterion.autoChecked === 'boolean', 'État de validation automatique invalide');
+    const id = criterion.id == null || criterion.id === ''
+      ? undefined
+      : str(criterion.id, 'Identifiant de sous-tâche', { max: 191 });
+    if (id) {
+      need(!ids.has(id), 'Chaque sous-tâche doit avoir un identifiant unique');
+      ids.add(id);
+    }
+    const description = criterion.description == null
+      ? null
+      : str(criterion.description, 'Description de la sous-tâche', { optional: true, max: 5000 })?.trim() || null;
+
+    return {
+      ...(id ? { id } : {}),
+      text,
+      description,
+      done: criterion.done === true,
+      autoChecked: criterion.autoChecked === true,
+      order: index,
+    };
+  });
+}
+
 const TASK_INCLUDE = {
-  project: { select: { id: true, key: true, name: true } },
+  project: { select: { id: true, key: true, name: true, githubRepo: true } },
   assignee: { select: { id: true, name: true } },
   cycle: { select: { id: true, number: true } },
+  acceptanceCriteria: { orderBy: { order: 'asc' as const } },
   endpoints: { include: { endpoint: { select: { id: true, method: true, path: true, title: true, status: true, completeness: true } } } },
 };
 
@@ -152,12 +185,34 @@ export class TasksController {
         description: b.description !== undefined ? str(b.description, 'Description', { optional: true }) ?? null : undefined,
         cycleId: b.cycleId !== undefined ? (b.cycleId ? int(b.cycleId, 'Cycle') : null) : undefined,
         assigneeId: b.assigneeId !== undefined ? (b.assigneeId ? int(b.assigneeId, 'Assigné') : null) : undefined,
+        acceptanceCriteria: b.acceptanceCriteria !== undefined
+          ? {
+              deleteMany: {},
+              create: parseAcceptanceCriteria(b.acceptanceCriteria),
+            }
+          : undefined,
         status,
       },
       include: TASK_INCLUDE,
     });
     if (status && status !== t.status) await this.activity.log({ type: 'task.status_forced', message: `${me.name} a passé ${t.code} en « ${TASK_LABEL[status]} » (manuel)`, actorId: me.id, projectId: t.projectId });
     return updated;
+  }
+
+  @Patch('tasks/:code/subtasks')
+  async updateSubtasks(@CurrentUser() me: AuthUser, @Param('code') code: string, @Body() b: Record<string, unknown>) {
+    const t = found(await this.prisma.task.findUnique({ where: { code: code.toUpperCase() } }), 'Tâche');
+    await this.access.assertProject(me, t.projectId);
+    return this.prisma.task.update({
+      where: { id: t.id },
+      data: {
+        acceptanceCriteria: {
+          deleteMany: {},
+          create: parseAcceptanceCriteria(b.acceptanceCriteria),
+        },
+      },
+      include: TASK_INCLUDE,
+    });
   }
 
   @Delete('tasks/:code')

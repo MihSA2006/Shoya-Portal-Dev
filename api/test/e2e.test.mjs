@@ -127,6 +127,30 @@ test('projet, tâche et fiche planifiée avant le code', async () => {
   ctx.endpointId = e.data.id;
 });
 
+test('les sous-tâches sont persistées avec une description facultative', async () => {
+  const acceptanceCriteria = [
+    { id: 'check-1', text: 'Tester le retrait', description: null, done: false, autoChecked: false },
+    { id: 'check-2', text: 'Vérifier le solde', description: 'Inclure les frais', done: true, autoChecked: false },
+  ];
+  const saved = await api('PATCH', '/tasks/WAL-1/subtasks', {
+    token: ctx.dev,
+    body: { acceptanceCriteria },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.deepEqual(
+    saved.data.acceptanceCriteria.map(({ id, text, description, done, autoChecked, order }) => (
+      { id, text, description, done, autoChecked, order }
+    )),
+    acceptanceCriteria.map((item, order) => ({ ...item, order }))
+  );
+
+  const invalid = await api('PATCH', '/tasks/WAL-1/subtasks', {
+    token: ctx.dev,
+    body: { acceptanceCriteria: [{ text: '', description: null }] },
+  });
+  assert.equal(invalid.status, 400);
+});
+
 test('les exemples : JSON invalide et secrets refusés', async () => {
   const bad = await api('PUT', `/endpoints/${ctx.endpointId}/examples`, { token: ctx.dev, body: { examples: [{ kind: 'REQUEST', body: '{ pas du json' }] } });
   assert.equal(bad.status, 400);
@@ -187,6 +211,16 @@ test('GitHub : PR ouverte → en test, fusionnée → code fusionné', async () 
   let t = await api('GET', '/tasks/WAL-1', { token: ctx.admin });
   assert.equal(t.data.status, 'IN_TEST');
   assert.equal(t.data.endpoints[0].endpoint.status, 'IN_TEST');
+  assert.deepEqual(t.data.acceptanceCriteria.map((item) => [item.done, item.autoChecked]), [[true, true], [true, true]]);
+
+  const manuallyUnchecked = t.data.acceptanceCriteria.map((item, index) => (
+    index === 0 ? { ...item, done: false, autoChecked: false } : item
+  ));
+  await api('PATCH', '/tasks/WAL-1/subtasks', { token: ctx.dev, body: { acceptanceCriteria: manuallyUnchecked } });
+  t = await api('GET', '/tasks/WAL-1', { token: ctx.admin });
+  assert.equal(t.data.acceptanceCriteria[0].done, false);
+  assert.equal(t.data.acceptanceCriteria[0].autoChecked, false);
+
   await github('pull_request', { action: 'closed', pull_request: { ...pr, merged: true }, repository: repo, sender: { login: 'aina-gh' } }, 'd3');
   t = await api('GET', '/tasks/WAL-1', { token: ctx.admin });
   assert.equal(t.data.status, 'MERGED');

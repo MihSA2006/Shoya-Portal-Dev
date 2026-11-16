@@ -21,6 +21,7 @@ const TaskTimeline = ({ events }) => (
         {events.map((event, index) => {
           const { icon: Icon, tone } = EVENT_TYPES[event.type] ?? EVENT_TYPES.updated;
           const author = ASSIGNEES_BY_ID[event.by];
+          const authorLabel = author?.label || author?.name || (typeof event.by === 'string' ? event.by : 'Admin');
           const isLast = index === events.length - 1;
           return (
             <li
@@ -37,7 +38,7 @@ const TaskTimeline = ({ events }) => (
                 <p className="truncate text-xs text-[var(--text-muted)]">{event.detail}</p>
               </div>
               <div className="flex shrink-0 items-center gap-6 text-sm text-[var(--text-muted)]">
-                <span className="hidden sm:inline" title={author?.label}>par {getInitials(author?.label)}</span>
+                <span className="hidden sm:inline" title={authorLabel}>par {getInitials(authorLabel)}</span>
                 <span>{timeAgo(event.at)}</span>
               </div>
             </li>

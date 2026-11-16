@@ -2,19 +2,34 @@ import { Inbox } from 'lucide-react';
 import { ASSIGNEES_BY_ID, PROJECTS_BY_ID } from '../../constants/tasks';
 import TaskCard from './TaskCard';
 
-const TaskColumn = ({ status, tasks, dragId, isOver, onDragOver, onDragLeave, onDrop, onDragStart, onDragEnd, onRead }) => (
+const TaskColumn = ({
+  status,
+  tasks,
+  dragId,
+  canDrag = false,
+  isOver,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragStart,
+  onDragEnd,
+  onRead,
+}) => (
   <div
     className={`task-col ${isOver ? 'is-over' : ''}`}
     data-tone={status.tone}
     onDragOver={(e) => {
+      if (!canDrag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       onDragOver(status.id);
     }}
     onDragLeave={(e) => {
+      if (!canDrag) return;
       if (!e.currentTarget.contains(e.relatedTarget)) onDragLeave();
     }}
     onDrop={(e) => {
+      if (!canDrag) return;
       e.preventDefault();
       onDrop(status.id, null);
     }}
@@ -30,11 +45,12 @@ const TaskColumn = ({ status, tasks, dragId, isOver, onDragOver, onDragLeave, on
       <div className="flex flex-col gap-3 p-3">
         {tasks.map((task) => (
           <TaskCard
-            key={task.id}
+            key={task.id || task.code || task.key}
             task={task}
-            project={PROJECTS_BY_ID[task.projectId]}
-            assignee={ASSIGNEES_BY_ID[task.assigneeId]}
-            isDragging={dragId === task.id}
+            project={task.project || PROJECTS_BY_ID[task.projectId]}
+            assignee={task.assignee || ASSIGNEES_BY_ID[task.assigneeId]}
+            canDrag={canDrag}
+            isDragging={dragId === (task.code || task.key || task.id)}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             onDropOn={(beforeId) => onDrop(status.id, beforeId)}
@@ -46,7 +62,9 @@ const TaskColumn = ({ status, tasks, dragId, isOver, onDragOver, onDragLeave, on
           <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
             <Inbox className="mb-3 text-[var(--tone)]" size={30} strokeWidth={1.5} />
             <p className="font-medium">Aucune tâche</p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">Glissez une tâche ici pour la placer dans cette colonne.</p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              {canDrag ? 'Glissez une tâche ici pour la placer dans cette colonne.' : 'Aucune tâche dans cette colonne.'}
+            </p>
           </div>
         )}
       </div>

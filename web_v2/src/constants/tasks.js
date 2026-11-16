@@ -1,12 +1,25 @@
 // Statuts du board. L'ordre = l'ordre des colonnes.
+// Aligné sur les statuts Prisma (TODO, IN_DEV, IN_TEST, MERGED, DONE)
 // `tone` correspond aux [data-tone] définis dans index.css.
 export const TASK_STATUSES = [
-  { id: 'planned', label: 'Planifié', tone: 'muted' },
-  { id: 'in_development', label: 'En développement', tone: 'lead' },
-  { id: 'in_review', label: 'En revue', tone: 'doc' },
-  { id: 'in_test', label: 'En test', tone: 'admin' },
-  { id: 'done', label: 'Terminé', tone: 'accent' },
+  { id: 'TODO', label: 'Planifié', tone: 'muted' },
+  { id: 'IN_DEV', label: 'En développement', tone: 'lead' },
+  { id: 'IN_TEST', label: 'En test', tone: 'admin' },
+  { id: 'MERGED', label: 'Code fusionné', tone: 'doc' },
+  { id: 'DONE', label: 'Terminé', tone: 'accent' },
 ];
+
+export const normalizeTaskStatus = (status) => {
+  if (!status) return 'TODO';
+  const map = {
+    planned: 'TODO',
+    in_development: 'IN_DEV',
+    in_test: 'IN_TEST',
+    in_review: 'MERGED',
+    done: 'DONE',
+  };
+  return map[status] || status;
+};
 
 // Remplacez ces listes par vos vraies données (ProjectsContext, API utilisateurs…).
 export const PROJECTS = [
@@ -55,7 +68,15 @@ export const TASKS_ROUTE = '/tasks';
 export const DOCS_ROUTE = '/documentation';
 export const taskPath = (key) => `${TASKS_ROUTE}/${encodeURIComponent(key)}`;
 
-export const STATUSES_BY_ID = toMap(TASK_STATUSES);
+const rawStatusMap = toMap(TASK_STATUSES);
+export const STATUSES_BY_ID = {
+  ...rawStatusMap,
+  planned: rawStatusMap.TODO,
+  in_development: rawStatusMap.IN_DEV,
+  in_test: rawStatusMap.IN_TEST,
+  in_review: rawStatusMap.MERGED,
+  done: rawStatusMap.DONE,
+};
 export const CYCLES_BY_ID = toMap(CYCLES);
 
 // Utilisateur connecté (à remplacer par votre contexte d'authentification).

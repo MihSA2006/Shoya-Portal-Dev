@@ -1,3 +1,5 @@
+import { normalizeTaskStatus } from '../constants/tasks';
+
 const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 
 export const getInitials = (name = '') =>
@@ -9,30 +11,43 @@ export const getInitials = (name = '') =>
     .map((part) => part[0].toUpperCase())
     .join('');
 
-export const timeAgo = (timestamp) => {
-  const diff = (timestamp - Date.now()) / 1000;
+export const timeAgo = (dateInput) => {
+  if (!dateInput) return '—';
+  const time = typeof dateInput === 'number' ? dateInput : new Date(dateInput).getTime();
+  if (Number.isNaN(time)) return '—';
+  const diff = (time - Date.now()) / 1000;
   for (const [unit, seconds] of [['day', 86400], ['hour', 3600], ['minute', 60]]) {
     if (Math.abs(diff) >= seconds) return rtf.format(Math.round(diff / seconds), unit);
   }
   return "à l'instant";
 };
 
-export const filterTasks = (tasks, { project, assignee, cycle }) =>
-  tasks.filter(
-    (task) =>
-      (project === 'all' || task.projectId === project) &&
-      (assignee === 'all' || task.assigneeId === assignee) &&
-      (cycle === 'all' || task.cycleId === cycle),
-  );
+export const filterTasks = (tasks, { project, assignee, cycle, status }) =>
+  tasks.filter((task) => {
+    const taskStatus = normalizeTaskStatus(task.status);
+    const filterStatus = status ? normalizeTaskStatus(status) : 'all';
+
+    const matchProject = project === 'all' || String(task.projectId) === String(project);
+    const matchAssignee = assignee === 'all' || (assignee === 'unassigned' ? !task.assigneeId : String(task.assigneeId) === String(assignee));
+    const matchCycle = cycle === 'all' || (cycle === 'nocycle' ? !task.cycleId : String(task.cycleId) === String(cycle));
+    const matchStatus = filterStatus === 'all' || taskStatus === filterStatus;
+
+    return matchProject && matchAssignee && matchCycle && matchStatus;
+  });
 
 export const groupByStatus = (tasks, statuses) =>
-  Object.fromEntries(statuses.map((s) => [s.id, tasks.filter((t) => t.status === s.id)]));
+  Object.fromEntries(
+    statuses.map((s) => [
+      s.id,
+      tasks.filter((t) => normalizeTaskStatus(t.status) === normalizeTaskStatus(s.id)),
+    ])
+  );
 
 // NOVA-12, NOVA-13… : prochain numéro libre pour la clé du projet.
 export const nextTaskKey = (tasks, project) => {
   const max = tasks
-    .filter((t) => t.projectId === project.id)
-    .reduce((acc, t) => Math.max(acc, Number(t.key.split('-').pop()) || 0), 0);
+    .filter((t) => String(t.projectId) === String(project.id))
+    .reduce((acc, t) => Math.max(acc, Number((t.code || t.key || '').split('-').pop()) || 0), 0);
   return `${project.key}-${max + 1}`;
 };
 
@@ -42,7 +57,7 @@ export const moveTask = (tasks, id, status, beforeId = null) => {
   if (!task || beforeId === id) return tasks;
 
   const rest = tasks.filter((t) => t.id !== id);
-  const moved = { ...task, status };
+  const moved = { ...task, status: normalizeTaskStatus(status) };
   const index = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1;
 
   if (index === -1) return [...rest, moved];
@@ -50,13 +65,18 @@ export const moveTask = (tasks, id, status, beforeId = null) => {
   return rest;
 };
 
-export const formatDateTime = (timestamp) =>
-  new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' }).format(timestamp);
+export const formatDateTime = (dateInput) => {
+  if (!dateInput) return '—';
+  const date = typeof dateInput === 'number' ? new Date(dateInput) : new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' }).format(date);
+};
 
 // Avancement du cycle (0–100) selon la date du jour.
 export const cycleProgress = (cycle) => {
   if (!cycle) return 0;
-  const start = new Date(cycle.startsAt).getTime();
-  const end = new Date(cycle.endsAt).getTime();
+  const start = new Date(cycle.startsAt || cycle.startDate).getTime();
+  const end = new Date(cycle.endsAt || cycle.endDate).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0;
   return Math.round(Math.min(1, Math.max(0, (Date.now() - start) / (end - start))) * 100);
 };

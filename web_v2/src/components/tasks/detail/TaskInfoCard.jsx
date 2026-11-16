@@ -1,5 +1,9 @@
-import { Calendar, FileText, Link2, RefreshCw, User, UserPlus } from 'lucide-react';
-import { ASSIGNEES, CYCLES, DESCRIPTION_MAX_LENGTH } from '../../../constants/tasks';
+import { Calendar, FileText, GitBranch, GitPullRequest, Link2, RefreshCw, User, UserPlus } from 'lucide-react';
+import {
+  ASSIGNEES as DEFAULT_ASSIGNEES,
+  CYCLES as DEFAULT_CYCLES,
+  DESCRIPTION_MAX_LENGTH,
+} from '../../../constants/tasks';
 import { cycleProgress, formatDateTime, getInitials, timeAgo } from '../../../utils/tasks';
 import AcceptanceCriteria from './AcceptanceCriteria';
 import DetailCard from './DetailCard';
@@ -20,19 +24,40 @@ const Person = ({ user }) =>
   user ? (
     <div className="flex items-center gap-2.5">
       <span className="grid h-9 w-9 shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--accent-tint)] text-xs font-semibold">
-        {getInitials(user.label)}
+        {getInitials(user.name || user.label)}
       </span>
       <div className="min-w-0 leading-tight">
-        <p className="truncate text-sm font-medium">{user.label}</p>
-        <p className="truncate text-xs text-[var(--text-muted)]">{user.role}</p>
+        <p className="truncate text-sm font-medium">{user.name || user.label}</p>
+        <p className="truncate text-xs text-[var(--text-muted)]">{user.role || 'Développeur'}</p>
       </div>
     </div>
   ) : (
     <p className="text-sm text-[var(--text-muted)]">Non assigné</p>
   );
 
-const TaskInfoCard = ({ task, view, editing, endpoints, assignee, createdBy, cycle, onChange }) => {
+const TaskInfoCard = ({
+  task,
+  view,
+  editing,
+  endpoints = [],
+  assignee,
+  createdBy,
+  cycle,
+  users = [],
+  cycles = [],
+  onChange,
+}) => {
   const progress = cycleProgress(cycle);
+
+  const userOptions = users.length > 0
+    ? [{ id: 'unassigned', label: 'Non assigné' }, ...users.map((u) => ({ id: u.id, label: u.name || u.label }))]
+    : DEFAULT_ASSIGNEES;
+
+  const cycleOptions = cycles.length > 0
+    ? [{ id: 'nocycle', label: 'Hors cycle' }, ...cycles.map((c) => ({ id: c.id, label: c.label || `Cycle ${c.number}` }))]
+    : DEFAULT_CYCLES;
+
+  const expectedBranch = task.branch || `${(task.code || task.key || '').toLowerCase()}-description`;
 
   return (
     <DetailCard
@@ -40,7 +65,7 @@ const TaskInfoCard = ({ task, view, editing, endpoints, assignee, createdBy, cyc
       title="Informations"
       className={editing ? '[--frame-border:var(--accent)]' : ''}
     >
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-6">
           <div>
             <h3 className="font-display text-base font-semibold">Description</h3>
@@ -64,15 +89,16 @@ const TaskInfoCard = ({ task, view, editing, endpoints, assignee, createdBy, cyc
               </>
             ) : (
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[var(--text-soft)]">
-                {task.description || <span className="text-[var(--text-muted)]">Aucune description.</span>}
+                {task.description || <span className="text-[var(--text-muted)]">Aucune description renseignée.</span>}
               </p>
             )}
           </div>
 
           <div className="border-t border-[var(--border)] pt-6">
             <AcceptanceCriteria
-              items={view.acceptanceCriteria}
+              items={view.acceptanceCriteria || []}
               editing={editing}
+              hasPr={task.hasPr}
               onChange={(items) => onChange('acceptanceCriteria', items)}
             />
           </div>
@@ -96,14 +122,21 @@ const TaskInfoCard = ({ task, view, editing, endpoints, assignee, createdBy, cyc
 
           <Meta icon={User} label="Assigné">
             {editing ? (
-              <SelectField id="task-detail-assignee" label="Assigné" value={view.assigneeId}
-                onChange={(v) => onChange('assigneeId', v)} options={ASSIGNEES} />
+              <SelectField
+                id="task-detail-assignee"
+                label="Assigné"
+                value={view.assigneeId || 'unassigned'}
+                onChange={(v) => onChange('assigneeId', v === 'unassigned' ? null : v)}
+                options={userOptions}
+              />
             ) : (
               <Person user={assignee} />
             )}
           </Meta>
 
-          <Meta icon={UserPlus} label="Créé par"><Person user={createdBy} /></Meta>
+          <Meta icon={UserPlus} label="Créé par">
+            <Person user={createdBy || { name: 'Portail Dev Shoya', role: 'Système' }} />
+          </Meta>
 
           <Meta icon={Calendar} label="Date de création">
             <p className="text-sm">{formatDateTime(task.createdAt)}</p>
@@ -112,20 +145,49 @@ const TaskInfoCard = ({ task, view, editing, endpoints, assignee, createdBy, cyc
 
           <Meta icon={RefreshCw} label="Cycle">
             {editing ? (
-              <SelectField id="task-detail-cycle" label="Cycle" value={view.cycleId}
-                onChange={(v) => onChange('cycleId', v)} options={CYCLES} />
+              <SelectField
+                id="task-detail-cycle"
+                label="Cycle"
+                value={view.cycleId || 'nocycle'}
+                onChange={(v) => onChange('cycleId', v === 'nocycle' ? null : v)}
+                options={cycleOptions}
+              />
             ) : (
-              <p className="text-sm">{cycle ? `${cycle.label} — ${cycle.duration}` : '—'}</p>
+              <p className="text-sm">{cycle ? `${cycle.label || `Cycle ${cycle.number}`} — ${cycle.duration || '6 semaines'}` : 'Hors cycle'}</p>
             )}
             {cycle && (
               <div className="mt-2 flex items-center gap-2" data-tone="accent">
-                <div className="doc-progress flex-1" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement du cycle">
+                <div
+                  className="doc-progress flex-1"
+                  role="progressbar"
+                  aria-valuenow={progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Avancement du cycle"
+                >
                   <span style={{ width: `${progress}%` }} />
                 </div>
                 <span className="text-xs text-[var(--text-muted)]">{progress}%</span>
               </div>
             )}
           </Meta>
+
+          <Meta icon={GitBranch} label="Branche GitHub">
+            <p className="font-mono text-xs text-[var(--accent)] break-all">{expectedBranch}</p>
+          </Meta>
+
+          {task.prNumber && (
+            <Meta icon={GitPullRequest} label="Pull Request">
+              <a
+                href={task.prUrl || `https://github.com/${task.project?.githubRepo || 'repo'}/pull/${task.prNumber}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-[var(--accent)] hover:underline font-medium"
+              >
+                Pull Request #{task.prNumber}
+              </a>
+            </Meta>
+          )}
         </dl>
       </div>
     </DetailCard>

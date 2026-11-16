@@ -1,51 +1,148 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import NewTaskModal from '../components/tasks/NewTaskModal';
 import TaskBoard from '../components/tasks/TaskBoard';
 import TasksFilters from '../components/tasks/TasksFilters';
 import TasksHeader from '../components/tasks/TasksHeader';
-import { ASSIGNEES, CURRENT_CYCLE_ID, CYCLES, PROJECTS, TASK_STATUSES } from '../constants/tasks';
+import { TASK_STATUSES } from '../constants/tasks';
 import { useTasksContext } from '../context/TasksContext';
+import { AuthContext } from '../context/authContext';
+import { useToast } from '../context/toastContext';
 import { filterTasks } from '../utils/tasks';
 import { TasksSkeleton } from '../components/ui/LoadingSkeleton';
-import useInitialSkeleton from '../hooks/useInitialSkeleton';
-
-const DEFAULT_FILTERS = { project: 'all', assignee: 'all', status: 'all', cycle: CURRENT_CYCLE_ID };
 
 const Tasks = () => {
-  const loading = useInitialSkeleton();
-  const { tasks, addTask, move, markRead } = useTasksContext();
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const { user } = useContext(AuthContext);
+  const toast = useToast();
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'super_admin';
+
+  const {
+    tasks,
+    projects,
+    users,
+    cycles,
+    currentCycle,
+    loading,
+    addTask,
+    move,
+    deleteTask,
+    markRead,
+  } = useTasksContext();
+
+  const [filters, setFilters] = useState({
+    project: 'all',
+    assignee: 'all',
+    status: 'all',
+    cycle: 'all',
+  });
+
   const [creating, setCreating] = useState(false);
 
-  const visibleTasks = useMemo(() => filterTasks(tasks, filters), [tasks, filters]);
+  // Le cycle courant sert de valeur active par défaut si aucun cycle spécifique n'a été sélectionné
+  const effectiveCycleId = filters.cycle === 'all' && currentCycle ? String(currentCycle.id) : filters.cycle;
+
+  const activeFilters = useMemo(
+    () => ({
+      ...filters,
+      cycle: effectiveCycleId,
+    }),
+    [filters, effectiveCycleId]
+  );
+
+  const resetFilters = () => {
+    setFilters({
+      project: 'all',
+      assignee: 'all',
+      status: 'all',
+      cycle: currentCycle ? String(currentCycle.id) : 'all',
+    });
+  };
+
+  const visibleTasks = useMemo(() => filterTasks(tasks, activeFilters), [tasks, activeFilters]);
+
   const columns = useMemo(
     () => (filters.status === 'all' ? TASK_STATUSES : TASK_STATUSES.filter((s) => s.id === filters.status)),
-    [filters.status],
+    [filters.status]
   );
-  const cycle = CYCLES.find((c) => c.id === filters.cycle);
 
-  if (loading) return <TasksSkeleton />;
+  const activeCycle = useMemo(() => {
+    if (effectiveCycleId === 'all') return currentCycle;
+    return cycles.find((c) => String(c.id) === String(effectiveCycleId)) || currentCycle || null;
+  }, [cycles, effectiveCycleId, currentCycle]);
+
+  const handleMove = async (dragId, targetStatus, beforeId) => {
+    if (!isAdmin) {
+      toast.error('Seul un administrateur peut modifier manuellement le statut des tâches.');
+      return;
+    }
+    try {
+      await move(dragId, targetStatus, beforeId);
+      toast.success('Statut mis à jour.');
+    } catch (err) {
+      toast.error(err?.message || 'Erreur lors du déplacement de la tâche.');
+    }
+  };
+
+  const handleDelete = async (code) => {
+    try {
+      await deleteTask(code);
+      toast.success(`Tâche ${code} supprimée avec succès.`);
+    } catch (err) {
+      toast.error(err?.message || `Impossible de supprimer la tâche ${code}.`);
+    }
+  };
+
+  const handleCreate = async (data) => {
+    try {
+      const created = await addTask(data);
+      toast.success(`Tâche ${created.code || created.key} créée avec succès.`);
+    } catch (err) {
+      toast.error(err?.message || 'Erreur lors de la création de la tâche.');
+      throw err;
+    }
+  };
+
+  if (loading && tasks.length === 0) return <TasksSkeleton />;
 
   // La nouvelle tâche hérite des filtres actifs pour rester visible après création.
   const defaults = {
-    projectId: filters.project !== 'all' ? filters.project : PROJECTS[0].id,
-    assigneeId: filters.assignee !== 'all' ? filters.assignee : ASSIGNEES[0].id,
-    cycleId: filters.cycle !== 'all' ? filters.cycle : CURRENT_CYCLE_ID,
+    projectId: filters.project !== 'all' ? filters.project : projects[0]?.id,
+    assigneeId: filters.assignee !== 'all' ? filters.assignee : users[0]?.id,
+    cycleId: filters.cycle !== 'all' ? filters.cycle : currentCycle?.id || cycles[0]?.id,
   };
 
   return (
     <div className="page-content-enter space-y-5">
-      <TasksHeader cycle={cycle} />
+      <TasksHeader cycle={activeCycle} />
+
       <TasksFilters
         filters={filters}
         onChange={(key, value) => setFilters((prev) => ({ ...prev, [key]: value }))}
-        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onReset={resetFilters}
         onCreate={() => setCreating(true)}
+        projects={projects}
+        users={users}
+        cycles={cycles}
+        statuses={TASK_STATUSES}
       />
-      <TaskBoard tasks={visibleTasks} statuses={columns} onMove={move} onRead={markRead} />
+
+      <TaskBoard
+        tasks={visibleTasks}
+        statuses={columns}
+        canDrag={isAdmin}
+        onMove={handleMove}
+        onDelete={handleDelete}
+        onRead={markRead}
+      />
 
       {creating && (
-        <NewTaskModal defaults={defaults} onClose={() => setCreating(false)} onCreate={addTask} />
+        <NewTaskModal
+          defaults={defaults}
+          onClose={() => setCreating(false)}
+          onCreate={handleCreate}
+          projects={projects}
+          users={users}
+          cycles={cycles}
+        />
       )}
     </div>
   );

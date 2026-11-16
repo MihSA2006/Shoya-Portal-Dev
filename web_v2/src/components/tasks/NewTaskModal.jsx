@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import { ASSIGNEES, CYCLES, DESCRIPTION_MAX_LENGTH, PROJECTS, TASK_STATUSES } from '../../constants/tasks';
+import { Lock, X } from 'lucide-react';
+import {
+  ASSIGNEES as DEFAULT_ASSIGNEES,
+  CYCLES as DEFAULT_CYCLES,
+  DESCRIPTION_MAX_LENGTH,
+  PROJECTS as DEFAULT_PROJECTS,
+} from '../../constants/tasks';
 import Dropdown from '../ui/Dropdown';
 
 const Row = ({ label, children }) => (
@@ -15,21 +20,32 @@ const Select = ({ label, value, onChange, options }) => (
   <Dropdown
     value={value}
     onChange={onChange}
-    options={options.map(({ id, label: optionLabel }) => ({ value: id, label: optionLabel }))}
+    options={options.map((opt) => ({
+      value: opt.id,
+      label: opt.name || opt.label,
+    }))}
     ariaLabel={label}
   />
 );
 
-// Monté uniquement quand il est ouvert : le formulaire repart à zéro à chaque ouverture.
-const NewTaskModal = ({ defaults, onClose, onCreate }) => {
+const NewTaskModal = ({ defaults, onClose, onCreate, projects = [], users = [], cycles = [] }) => {
+  const projectOptions = projects.length > 0 ? projects : DEFAULT_PROJECTS;
+  const userOptions = users.length > 0
+    ? [{ id: 'unassigned', label: 'Non assigné' }, ...users.map((u) => ({ id: u.id, label: u.name || u.label }))]
+    : DEFAULT_ASSIGNEES;
+  const cycleOptions = cycles.length > 0
+    ? [{ id: 'nocycle', label: 'Hors cycle' }, ...cycles.map((c) => ({ id: c.id, label: c.label || `Cycle ${c.number}` }))]
+    : DEFAULT_CYCLES;
+
   const [form, setForm] = useState({
     title: '',
     description: '',
-    status: 'planned',
-    projectId: defaults.projectId,
-    assigneeId: defaults.assigneeId,
-    cycleId: defaults.cycleId,
+    status: 'TODO',
+    projectId: defaults.projectId || projectOptions[0]?.id,
+    assigneeId: defaults.assigneeId || userOptions[0]?.id,
+    cycleId: defaults.cycleId || cycleOptions[0]?.id,
   });
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const titleRef = useRef(null);
 
@@ -47,7 +63,7 @@ const NewTaskModal = ({ defaults, onClose, onCreate }) => {
     };
   }, [onClose]);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const title = form.title.trim();
     if (!title) {
@@ -55,8 +71,16 @@ const NewTaskModal = ({ defaults, onClose, onCreate }) => {
       titleRef.current?.focus();
       return;
     }
-    onCreate({ ...form, title, description: form.description.trim() });
-    onClose();
+    setSubmitting(true);
+    try {
+      await onCreate({ ...form, title, description: form.description.trim() });
+      onClose();
+    } catch (err) {
+      console.error('Erreur création tâche', err);
+      setError(err?.message || 'Impossible de créer la tâche.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return createPortal(
@@ -115,22 +139,36 @@ const NewTaskModal = ({ defaults, onClose, onCreate }) => {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Row label="Projet">
-              <Select label="Projet" value={form.projectId} onChange={set('projectId')} options={PROJECTS} />
+              <Select label="Projet" value={form.projectId} onChange={set('projectId')} options={projectOptions} />
             </Row>
             <Row label="Assigné">
-              <Select label="Assigné" value={form.assigneeId} onChange={set('assigneeId')} options={ASSIGNEES} />
+              <Select label="Assigné" value={form.assigneeId} onChange={set('assigneeId')} options={userOptions} />
             </Row>
             <Row label="Statut">
-              <Select label="Statut" value={form.status} onChange={set('status')} options={TASK_STATUSES} />
+              {/* Le statut est toujours planifié à la création : non modifiable */}
+              <div
+                className="field cursor-not-allowed border-[var(--border)] bg-[var(--surface-sunken)] opacity-85 select-none"
+                title="Le statut initial est toujours Planifié et ne peut pas être modifié lors de la création"
+              >
+                <div className="flex items-center gap-2 text-sm text-[var(--text-soft)]">
+                  <span className="h-2 w-2 rounded-full bg-[var(--text-muted)]" />
+                  <span>Planifié</span>
+                </div>
+                <Lock size={14} className="ml-auto text-[var(--text-muted)]" />
+              </div>
             </Row>
             <Row label="Cycle">
-              <Select label="Cycle" value={form.cycleId} onChange={set('cycleId')} options={CYCLES} />
+              <Select label="Cycle" value={form.cycleId} onChange={set('cycleId')} options={cycleOptions} />
             </Row>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button className="btn btn-outline" type="button" onClick={onClose}>Annuler</button>
-            <button className="btn btn-primary" type="submit">Créer la tâche</button>
+            <button className="btn btn-outline" type="button" onClick={onClose} disabled={submitting}>
+              Annuler
+            </button>
+            <button className="btn btn-primary" type="submit" disabled={submitting}>
+              {submitting ? 'Création...' : 'Créer la tâche'}
+            </button>
           </div>
         </form>
       </div>

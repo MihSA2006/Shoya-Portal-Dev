@@ -1,7 +1,8 @@
 import Modal from './Modal';
 
 export default function ConfirmModal({
-  title, description, confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false, onConfirm, onClose,
+  title, description, confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false,
+  confirmDisabled = false, onConfirm, onClose,
 }) {
   return (
     <Modal title={title} description={description} onClose={onClose}>
@@ -16,6 +17,7 @@ export default function ConfirmModal({
         <button
           type="button"
           onClick={onConfirm}
+          disabled={confirmDisabled}
           className={`h-10 border px-4 text-sm font-semibold transition-colors ${
             danger
               ? 'border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-[var(--on-danger)]'

@@ -306,6 +306,60 @@ input[type="range"] {
   animation: enter .24s ease-out both;
 }
 
+.task-trash-dropzone {
+  position: fixed;
+  z-index: 70;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.task-trash-button {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--danger);
+  box-shadow: 0 10px 32px var(--shadow);
+  cursor: copy;
+  pointer-events: auto;
+  animation: task-trash-enter .48s cubic-bezier(.16, 1, .3, 1) both;
+  transition:
+    background-color .18s ease,
+    color .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    transform .18s ease;
+}
+
+.task-trash-button:hover,
+.task-trash-button.is-over {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-danger);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 18%, transparent), 0 10px 32px var(--shadow);
+}
+
+.task-trash-button.is-over {
+  transform: scale(1.08);
+}
+
+@keyframes task-trash-enter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(100% + 2rem)) scale(.82);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .page-content-enter {
   animation: page-content-in .38s cubic-bezier(.2, .75, .25, 1) both;
 }
@@ -368,6 +422,11 @@ input[type="range"] {
   .anim-pop,
   .animate-enter,
   .sidebar-submenu {
+    animation: none;
+    transition: none;
+  }
+
+  .task-trash-button {
     animation: none;
     transition: none;
   }

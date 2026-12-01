@@ -3,159 +3,94 @@ import { TrendingUp } from 'lucide-react';
 import DashCard from './DashCard';
 import useMounted from '../../hooks/useMounted';
 
-const TICKS = [100, 75, 50, 25, 0];
-
 const SERIES = [
-  { key: 'expected', label: 'Progression attendue', color: 'var(--accent)',
-    background: 'linear-gradient(to top, var(--accent-strong), var(--accent))' },
-  { key: 'actual', label: 'Progression réelle', color: 'var(--role-lead)',
-    background: 'linear-gradient(to top, color-mix(in srgb, var(--role-lead) 65%, var(--shadow)), var(--role-lead))' },
+  { key: 'prod', label: 'Mis en production', color: 'var(--accent)' },
+  { key: 'documented', label: 'Documentés', color: 'var(--role-lead)' },
 ];
 
-const fmtGap = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)} pts`;
+const formatWeek = (week) => new Date(`${week}T00:00:00Z`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
 
-function Bar({ value, show, mounted, delay, background, dim }) {
-  if (value == null) return null;
-  const visible = show && mounted;
-  return (
-    <div
-      className="relative w-6 transition-[height,opacity] duration-700 ease-out motion-reduce:transition-none sm:w-8"
-      style={{ height: visible ? `${value}%` : 0, background, opacity: dim ? 0.5 : 1, transitionDelay: `${delay}ms` }}
-    >
-      <span
-        className={`absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-medium text-[var(--text)] transition-opacity duration-500 motion-reduce:transition-none sm:text-xs ${
-          visible ? 'opacity-100' : 'opacity-0'
-        }`}
-        style={{ transitionDelay: `${delay + 300}ms` }}
-      >
-        {value}%
-      </span>
-    </div>
-  );
-}
-
-/**
- * weeks       : [{ expected, actual|null }]
- * currentWeek : semaine en cours (1-based)
- * Interactions : légende cliquable (masquer/afficher une série), survol/clic d'une semaine.
- */
-export default function CycleProgressChart({ weeks, currentWeek, scope }) {
+export default function CycleProgressChart({ weeks, scope }) {
   const mounted = useMounted();
-  const [hidden, setHidden] = useState({ expected: false, actual: false });
-  const [hover, setHover] = useState(null);
-  const [pinned, setPinned] = useState(null);
-  const active = hover ?? pinned;
+  const [hidden, setHidden] = useState({ prod: false, documented: false });
+  const [active, setActive] = useState(null);
+  const max = Math.max(1, ...weeks.flatMap((week) => [week.prod, week.documented]));
+  const selected = active == null ? null : weeks[active];
 
-  // On ne peut pas masquer les deux séries en même temps
-  const toggle = (key) =>
-    setHidden((h) => {
-      const next = { ...h, [key]: !h[key] };
-      return next.expected && next.actual ? h : next;
-    });
-
-  const week = active != null ? weeks[active] : null;
-  const gap = week && week.actual != null ? week.actual - week.expected : null;
+  const toggle = (key) => setHidden((current) => {
+    const next = { ...current, [key]: !current[key] };
+    return next.prod && next.documented ? current : next;
+  });
 
   return (
-    <DashCard title="Progression du cycle par semaine" icon={TrendingUp} scope={scope}>
-      {/* Bandeau de détail + légende cliquable */}
-      <div className="mb-1 flex min-h-[1.75rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+    <DashCard title="Évolution hebdomadaire des endpoints" icon={TrendingUp} scope={scope}>
+      <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-3 text-xs">
         <p aria-live="polite" className="text-[var(--text-muted)]">
-          {week ? (
-            <span className="text-[var(--text-soft)]">
-              <span className="font-semibold text-[var(--text)]">Semaine {active + 1}</span>
-              {' · '}Attendu {week.expected} %
-              {week.actual != null ? (
-                <>
-                  {' · '}Réel {week.actual} %{' '}
-                  <span data-tone={gap < 0 ? 'admin' : 'accent'} className="font-semibold text-[var(--tone)]">
-                    ({fmtGap(gap)})
-                  </span>
-                </>
-              ) : (
-                ' · Réel : à venir'
-              )}
-            </span>
-          ) : (
-            'Survolez ou cliquez une semaine pour voir le détail.'
-          )}
+          {selected
+            ? `${formatWeek(selected.week)} · ${selected.prod} mis en production · ${selected.documented} documenté(s)`
+            : 'Nombre de changements enregistrés par semaine.'}
         </p>
-
         <div className="flex items-center gap-4">
-          {SERIES.map((s) => (
+          {SERIES.map((series) => (
             <button
-              key={s.key}
+              key={series.key}
               type="button"
-              aria-pressed={!hidden[s.key]}
-              onClick={() => toggle(s.key)}
-              className={`flex items-center gap-2 transition-opacity hover:opacity-100 ${
-                hidden[s.key] ? 'text-[var(--text-muted)] line-through opacity-50' : 'text-[var(--text-soft)]'
-              }`}
+              aria-pressed={!hidden[series.key]}
+              onClick={() => toggle(series.key)}
+              className={`flex items-center gap-2 ${hidden[series.key] ? 'text-[var(--text-muted)] line-through opacity-50' : 'text-[var(--text-soft)]'}`}
             >
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-              {s.label}
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: series.color }} />
+              {series.label}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="flex gap-3">
-        {/* Axe Y */}
-        <div className="relative mt-6 h-60 w-10 shrink-0" aria-hidden="true">
-          {TICKS.map((t) => (
-            <span key={t} className="absolute right-0 translate-y-1/2 text-xs text-[var(--text-muted)]" style={{ bottom: `${t}%` }}>
-              {t}%
-            </span>
-          ))}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="relative mt-6 h-60" role="group" aria-label="Progression du cycle par semaine">
-            {TICKS.map((t) => (
-              <div key={t} className="absolute inset-x-0 border-t border-[var(--border)]" style={{ bottom: `${t}%` }} />
+      {weeks.length === 0 ? (
+        <p className="py-12 text-center text-sm text-[var(--text-muted)]">Aucune donnée hebdomadaire disponible.</p>
+      ) : (
+        <div className="flex gap-3">
+          <div className="flex h-56 w-8 shrink-0 flex-col justify-between pb-6 text-right text-xs text-[var(--text-muted)]" aria-hidden="true">
+            {[max, Math.round(max * 0.75), Math.round(max * 0.5), Math.round(max * 0.25), 0].map((tick, index) => (
+              <span key={`${tick}-${index}`}>{tick}</span>
             ))}
-
-            <div className="absolute inset-0 flex">
-              {weeks.map((w, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-pressed={pinned === i}
-                  aria-label={`Semaine ${i + 1} : attendu ${w.expected} %${w.actual != null ? `, réel ${w.actual} %` : ', réel à venir'}`}
-                  onMouseEnter={() => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(i)}
-                  onBlur={() => setHover(null)}
-                  onClick={() => setPinned((p) => (p === i ? null : i))}
-                  className={`flex h-full flex-1 items-end justify-center gap-1.5 outline-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${
-                    active === i ? 'bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]' : ''
-                  } ${pinned === i ? 'shadow-[inset_0_-2px_0_var(--accent)]' : ''}`}
-                >
-                  <Bar value={w.expected} show={!hidden.expected} mounted={mounted} delay={i * 70}
-                       background={SERIES[0].background} dim={active != null && active !== i} />
-                  <Bar value={w.actual} show={!hidden.actual} mounted={mounted} delay={i * 70 + 60}
-                       background={SERIES[1].background} dim={active != null && active !== i} />
-                </button>
-              ))}
+          </div>
+          <div className="relative flex h-56 min-w-0 flex-1 items-stretch">
+            <div className="absolute inset-0 flex flex-col justify-between pb-6" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((tick) => <span key={tick} className="border-t border-[var(--border)]" />)}
             </div>
-          </div>
-
-          {/* Axe X */}
-          <div className="mt-3 flex">
-            {weeks.map((_, i) => (
-              <span
-                key={i}
-                className={`flex-1 text-center text-xs ${
-                  i + 1 === currentWeek ? 'font-semibold text-[var(--accent)]' : 'text-[var(--text-muted)]'
-                }`}
+            {weeks.map((week, index) => (
+              <button
+                key={week.week}
+                type="button"
+                aria-label={`${formatWeek(week.week)} : ${week.prod} mis en production, ${week.documented} documenté(s)`}
+                aria-pressed={active === index}
+                onMouseEnter={() => setActive(index)}
+                onMouseLeave={() => setActive(null)}
+                onFocus={() => setActive(index)}
+                onBlur={() => setActive(null)}
+                className={`relative z-10 flex min-w-0 flex-1 items-end justify-center gap-1 pb-6 outline-none focus-visible:bg-[var(--accent-tint)] ${active === index ? 'bg-[var(--accent-tint)]' : ''}`}
               >
-                <span className="sm:hidden">S{i + 1}</span>
-                <span className="hidden sm:inline">Semaine {i + 1}</span>
-              </span>
+                {SERIES.map((series) => {
+                  const value = week[series.key] ?? 0;
+                  return (
+                    <span
+                      key={series.key}
+                      className="w-3 max-w-[35%] transition-[height,opacity] duration-700 ease-out motion-reduce:transition-none sm:w-5"
+                      style={{
+                        height: mounted && !hidden[series.key] ? `${(value / max) * 82}%` : 0,
+                        background: series.color,
+                        opacity: active != null && active !== index ? 0.5 : 1,
+                      }}
+                    />
+                  );
+                })}
+                <span className="absolute bottom-0 text-[10px] text-[var(--text-muted)] sm:text-xs">{formatWeek(week.week)}</span>
+              </button>
             ))}
           </div>
         </div>
-      </div>
+      )}
     </DashCard>
   );
 }

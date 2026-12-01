@@ -7,8 +7,14 @@ import StatusPill from '../../components/endpoints/StatusPill';
 
 const GuideDetails = ({ project }) => {
   const { guideId } = useParams();
-  const { guides } = useGuides();
-  const guide = guides.find((item) => item.id === guideId && item.projectId === project.id);
+  const { guides, loading } = useGuides();
+  const guide = guides.find(
+    (item) => String(item.id) === String(guideId) && String(item.projectId) === String(project.id)
+  );
+
+  if (loading) {
+    return <p role="status" className="py-8 text-center text-sm text-[var(--text-muted)]">Chargement du guide…</p>;
+  }
 
   if (!guide) {
     return (

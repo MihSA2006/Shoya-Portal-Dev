@@ -1,11 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowUp, ArrowDown, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import AnimatedNumber from '../ui/AnimatedNumber';
 
-export default function StatCard({ icon: Icon, label, value, suffix = '', trend, to, index = 0 }) {
-  const up = trend >= 0;
-  const TrendIcon = up ? ArrowUp : ArrowDown;
-
+export default function StatCard({ icon: Icon, label, value, suffix = '', to, index = 0 }) {
   return (
     <Link
       to={to}
@@ -27,16 +24,10 @@ export default function StatCard({ icon: Icon, label, value, suffix = '', trend,
 
           <p className="text-sm font-medium leading-tight text-[var(--text-soft)]">{label}</p>
 
-          <div className="mt-auto flex items-end justify-between gap-2">
+          <div className="mt-auto">
             <p className="font-display text-4xl font-semibold leading-none text-[var(--text)]">
               <AnimatedNumber value={value} suffix={suffix} />
             </p>
-            <div className="pb-0.5 text-right text-xs leading-tight">
-              <p data-tone={up ? 'accent' : 'lead'} className="flex items-center justify-end gap-1 font-semibold text-[var(--tone)]">
-                <TrendIcon size={13} /> {Math.abs(trend)} %
-              </p>
-              <p className="text-[var(--text-muted)]">vs cycle précédent</p>
-            </div>
           </div>
         </div>
       </div>

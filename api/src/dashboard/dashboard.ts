@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessService } from '../common/access';
 import { AuthUser, CurrentUser } from '../common/auth';
@@ -114,32 +114,57 @@ export class DashboardController {
   constructor(private prisma: PrismaService, private access: AccessService, private dash: DashboardService, private absences: AbsencesService) {}
 
   @Get()
-  async overview(@CurrentUser() me: AuthUser, @Query('cycleId') cycleId?: string) {
+  async overview(@CurrentUser() me: AuthUser, @Query('cycleId') cycleId?: string, @Query('projectId') projectId?: string) {
     const ids = await this.access.projectIds(me);
     const pf = ids ? { in: ids } : undefined;
+    let selectedCycleId: number | undefined;
+    if (cycleId !== undefined) {
+      selectedCycleId = Number(cycleId);
+      if (!Number.isSafeInteger(selectedCycleId) || selectedCycleId < 1) throw new BadRequestException('Cycle invalide.');
+    }
+    let activityProjectFilter = pf;
+    if (projectId !== undefined) {
+      const selectedProjectId = Number(projectId);
+      if (!Number.isSafeInteger(selectedProjectId) || selectedProjectId < 1) throw new BadRequestException('Projet invalide.');
+      const allowedIds = ids === null ? [selectedProjectId] : ids.filter((id) => id === selectedProjectId);
+      activityProjectFilter = { in: allowedIds };
+    }
 
     // --- Projets
-    const projects = await this.prisma.project.findMany({ where: { id: pf }, orderBy: [{ order: 'asc' }, { name: 'asc' }], select: { id: true, key: true, name: true } });
+    const projects = await this.prisma.project.findMany({ where: { id: pf }, orderBy: [{ order: 'asc' }, { name: 'asc' }], select: { id: true, key: true, name: true, description: true } });
     const grouped = await this.prisma.endpoint.findMany({ where: { section: { projectId: pf } }, select: { status: true, section: { select: { projectId: true } }, openApiDrift: true } });
     const projectStats = projects.map((p) => {
       const mine = grouped.filter((g) => g.section.projectId === p.id);
       const counts = Object.fromEntries((Object.values(EndpointStatus) as EndpointStatus[]).map((s) => [s, mine.filter((m) => m.status === s).length])) as Record<EndpointStatus, number>;
-      const live = counts.IN_PROD + counts.DOCUMENTED;
-      const unplanned = mine.filter((m) => (m.openApiDrift as any)?.unplanned).length;
+      const total = mine.length - counts.DEPRECATED;
+      const inProgress = counts.IN_DEV + counts.IN_TEST + counts.IN_PROD;
+      const unplanned = mine.filter((m) => m.status !== 'DEPRECATED' && (m.openApiDrift as any)?.unplanned).length;
       return {
         ...p,
-        total: mine.length,
+        total,
         counts,
-        documentedPct: live ? Math.round((counts.DOCUMENTED / live) * 100) : null,
-        designFirstPct: mine.length ? Math.round(((mine.length - unplanned) / mine.length) * 100) : null,
+        docHealth: {
+          completed: total ? Math.round((counts.DOCUMENTED / total) * 100) : 0,
+          inProgress: total ? Math.round((inProgress / total) * 100) : 0,
+          notStarted: total ? Math.max(0, 100 - Math.round((counts.DOCUMENTED / total) * 100) - Math.round((inProgress / total) * 100)) : 0,
+        },
+        documentedPct: total ? Math.round((counts.DOCUMENTED / total) * 100) : 0,
+        designFirstPct: total ? Math.round(((total - unplanned) / total) * 100) : null,
       };
     });
 
-    // --- Cycle
+    const cycles = await this.prisma.cycle.findMany({
+      orderBy: { number: 'desc' },
+      select: { id: true, number: true, startDate: true, endDate: true },
+    });
     const now = new Date();
-    const cycle = cycleId
-      ? await this.prisma.cycle.findUnique({ where: { id: Number(cycleId) } })
+    const currentCycle = cycles.find((item) => item.startDate <= now && item.endDate >= now) ?? cycles[0] ?? null;
+
+    // --- Cycle
+    const cycle = selectedCycleId !== undefined
+      ? await this.prisma.cycle.findUnique({ where: { id: selectedCycleId } })
       : ((await this.prisma.cycle.findFirst({ where: { startDate: { lte: now }, endDate: { gte: now } } })) ?? (await this.prisma.cycle.findFirst({ orderBy: { number: 'desc' } })));
+    if (selectedCycleId !== undefined && !cycle) throw new BadRequestException('Cycle introuvable.');
     let cycleStats = null;
     if (cycle) {
       const tasks = await this.prisma.task.findMany({ where: { cycleId: cycle.id, projectId: pf }, select: { status: true } });
@@ -160,6 +185,19 @@ export class DashboardController {
       };
     }
 
+    const projectTasks = await this.prisma.task.findMany({
+      where: { projectId: pf, ...(cycle ? { cycleId: cycle.id } : {}) },
+      select: { projectId: true, status: true, prNumber: true },
+    });
+    const projectsWithTasks = projectStats.map((project) => {
+      const tasks = projectTasks.filter((task) => task.projectId === project.id);
+      return {
+        ...project,
+        activeTasks: tasks.filter((task) => ['IN_DEV', 'IN_TEST', 'MERGED'].includes(task.status)).length,
+        openPullRequests: tasks.filter((task) => task.status === 'IN_TEST' && task.prNumber !== null).length,
+      };
+    });
+
     // --- Personnes (pas de classement : voir et débloquer)
     const absentToday = await this.absences.absentOn();
     const users = await this.prisma.user.findMany({
@@ -167,7 +205,7 @@ export class DashboardController {
       orderBy: { name: 'asc' },
       select: { id: true, name: true, role: true, githubLogin: true },
     });
-    const activeTasks = await this.prisma.task.findMany({ where: { projectId: pf, status: { in: ['IN_DEV', 'IN_TEST', 'MERGED'] } }, select: { code: true, title: true, status: true, branch: true, prNumber: true, prUrl: true, assigneeId: true, lastActivity: true } });
+    const activeTasks = await this.prisma.task.findMany({ where: { projectId: pf, ...(cycle ? { cycleId: cycle.id } : {}), status: { in: ['IN_DEV', 'IN_TEST', 'MERGED'] } }, select: { code: true, title: true, status: true, branch: true, prNumber: true, prUrl: true, projectId: true, assigneeId: true, lastActivity: true } });
     const lastActs = await this.prisma.activity.groupBy({ by: ['actorId'], _max: { createdAt: true }, where: { actorId: { not: null }, type: { not: { startsWith: 'audit.' } } } });
     const people = users.map((u) => {
       const t = activeTasks.filter((x) => x.assigneeId === u.id);
@@ -177,7 +215,7 @@ export class DashboardController {
         name: u.name,
         role: u.role?.code ?? 'DEV',
         githubLogin: u.githubLogin,
-        tasks: t.map((x) => ({ code: x.code, title: x.title, status: x.status })),
+        tasks: t.map((x) => ({ code: x.code, title: x.title, status: x.status, projectId: x.projectId })),
         branches: t.filter((x) => x.branch).map((x) => x.branch),
         openPrs: t.filter((x) => x.status === 'IN_TEST' && x.prNumber).map((x) => ({ number: x.prNumber, url: x.prUrl, code: x.code })),
         lastActivity: lastActs.find((l) => l.actorId === u.id)?._max.createdAt ?? null,
@@ -186,20 +224,63 @@ export class DashboardController {
     });
 
     // --- Avancement par semaine (8 dernières semaines)
-    const weeks: { week: string; prod: number; documented: number }[] = [];
+    const weeks: {
+      week: string;
+      prod: number;
+      documented: number;
+      byProject: { projectId: number; prod: number; documented: number }[];
+    }[] = [];
     const monday = new Date(todayUtc());
     monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     const since = new Date(monday.getTime() - 7 * 7 * 86400000);
-    const moved = await this.prisma.endpoint.findMany({ where: { section: { projectId: pf }, OR: [{ prodAt: { gte: since } }, { documentedAt: { gte: since } }] }, select: { prodAt: true, documentedAt: true } });
+    const moved = await this.prisma.endpoint.findMany({ where: { section: { projectId: pf }, OR: [{ prodAt: { gte: since } }, { documentedAt: { gte: since } }] }, select: { prodAt: true, documentedAt: true, section: { select: { projectId: true } } } });
     for (let i = 7; i >= 0; i--) {
       const start = new Date(monday.getTime() - i * 7 * 86400000);
       const end = new Date(start.getTime() + 7 * 86400000);
       const inWeek = (d: Date | null) => !!d && d >= start && d < end;
-      weeks.push({ week: toDay(start), prod: moved.filter((m) => inWeek(m.prodAt)).length, documented: moved.filter((m) => inWeek(m.documentedAt)).length });
+      const current = moved.filter((item) => inWeek(item.prodAt));
+      const docs = moved.filter((item) => inWeek(item.documentedAt));
+      weeks.push({
+        week: toDay(start),
+        prod: current.length,
+        documented: docs.length,
+        byProject: projects.map((project) => ({
+          projectId: project.id,
+          prod: current.filter((item) => item.section.projectId === project.id).length,
+          documented: docs.filter((item) => item.section.projectId === project.id).length,
+        })),
+      });
     }
 
+    const activityRows = await this.prisma.activity.findMany({
+      where: { projectId: activityProjectFilter, NOT: { type: { startsWith: 'audit.' } } },
+      orderBy: { createdAt: 'desc' },
+      take: 8,
+      select: { id: true, type: true, message: true, projectId: true, createdAt: true, actor: { select: { name: true } } },
+    });
+    const projectNames = new Map(projects.map((project) => [project.id, project.name]));
+    const activity = activityRows.map((item) => ({
+      id: item.id,
+      type: item.type,
+      message: item.message,
+      projectId: item.projectId,
+      projectName: item.projectId ? projectNames.get(item.projectId) ?? null : null,
+      actorName: item.actor?.name ?? null,
+      createdAt: item.createdAt,
+    }));
+
     const alerts = await this.dash.alerts(ids);
-    return { projects: projectStats, cycle: cycleStats, people, weekly: weeks, alerts, absentToday: people.filter((p) => p.absent).map((p) => ({ id: p.id, name: p.name, ...p.absent })) };
+    return {
+      projects: projectsWithTasks,
+      cycles,
+      cycle: cycleStats,
+      currentCycleId: currentCycle?.id ?? null,
+      people,
+      weekly: weeks,
+      activity,
+      alerts,
+      absentToday: people.filter((p) => p.absent).map((p) => ({ id: p.id, name: p.name, ...p.absent })),
+    };
   }
 
   @Get('alerts')

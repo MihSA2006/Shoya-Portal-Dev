@@ -6,9 +6,9 @@ import FilterChips from '../ui/FilterChips';
 import useMounted from '../../hooks/useMounted';
 import { PROJECT_STATUS } from '../../constants/dashboard';
 
-const HEADERS = ['Projet', 'Endpoints', 'Production', 'Documentés', 'Complétion', 'Statut'];
+const HEADERS = ['Projet', 'Endpoints', 'Production', 'Documentés', 'Complétion', 'Couverture'];
 
-const completion = (p) => Math.round((p.documented.done / p.documented.total) * 100);
+const completion = (p) => p.documented.total ? Math.round((p.documented.done / p.documented.total) * 100) : 0;
 
 const Count = ({ value }) => (
   <div>

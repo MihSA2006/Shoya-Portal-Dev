@@ -31,7 +31,7 @@ const DocumentationProject = () => {
   }
 
   const categories = getCategories(project.id);
-  const projectGuides = guides.filter((guide) => guide.projectId === project.id);
+  const projectGuides = guides.filter((guide) => String(guide.projectId) === String(project.id));
 
   return (
     <div className="page-content-enter grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">

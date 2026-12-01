@@ -1,6 +1,10 @@
 import { Code2, CalendarDays, Leaf } from 'lucide-react';
 
 export default function DashboardHeader({ cycle }) {
+  const cycleLabel = cycle
+    ? `Cycle ${cycle.number} — Semaine ${cycle.week} sur ${cycle.totalWeeks}`
+    : 'Aucun cycle actif';
+
   return (
     <header className="relative overflow-hidden border-b border-[var(--border)] pb-5">
       <div className="relative z-10 flex flex-wrap items-center gap-4">
@@ -13,7 +17,7 @@ export default function DashboardHeader({ cycle }) {
             <h1 className="font-display text-3xl font-semibold text-[var(--text)]">Vue d'ensemble de l'ingénierie</h1>
             <span className="cut-frame cut-sm inline-flex h-10 items-center gap-2 px-4 text-sm font-medium text-[var(--accent)] [--frame-bg:var(--accent-tint)]">
               <CalendarDays size={16} />
-              Cycle {cycle.number} — Semaine {cycle.week} sur {cycle.totalWeeks}
+              {cycleLabel}
             </span>
           </div>
           <p className="mt-2 text-sm text-[var(--text-muted)]">

@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react';
 import CodeBlock from '../../ui/CodeBlock';
 import OverviewCard from '../overview/OverviewCard';
+import SchemaTree from './SchemaTree';
 
 const ResponseCard = ({ response, notes }) => (
   <OverviewCard
@@ -13,6 +14,11 @@ const ResponseCard = ({ response, notes }) => (
   >
     {response.example ? (
       <CodeBlock code={JSON.stringify(response.example, null, 2)} />
+    ) : response.fields?.length > 0 ? (
+      <div>
+        <p className="mb-2 text-sm font-medium text-[var(--text)]">Schéma de réponse</p>
+        <SchemaTree fields={response.fields} />
+      </div>
     ) : (
       <p className="border border-dashed border-[var(--border-strong)] py-8 text-center text-sm text-[var(--text-muted)]">
         {response.status === 204 ? 'Aucun contenu retourné (204).' : 'Exemple de réponse non documenté.'}

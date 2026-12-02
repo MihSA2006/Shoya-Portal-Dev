@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Columns, Eye, FileCode2, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import { useGuides } from '../../context/guidesContext';
 import { useProjects } from '../../context/ProjectsContext';
@@ -10,6 +10,7 @@ import GuidePreview from '../../components/guides/GuidePreview';
 import MarkdownEditor from '../../components/guides/MarkdownEditor';
 import MarkdownToolbar from '../../components/guides/MarkdownToolbar';
 import StatusPill from '../../components/endpoints/StatusPill';
+import { getGuidePath, getGuideSlug, getProjectSlug } from '../../utils/documentation';
 
 /** Éditeur Markdown (gauche) + aperçu/consultation (droite). */
 const EditorForm = ({ guide, project, related, onSave, initialMode = 'split' }) => {
@@ -181,28 +182,34 @@ const EditorForm = ({ guide, project, related, onSave, initialMode = 'split' }) 
 };
 
 const GuideEditor = () => {
-  const { guideId } = useParams();
+  const { projectTag, guideTag, legacyGuideId } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialMode = searchParams.get('mode') || 'split';
 
-  const { guides, loading, saveGuide, getGuide } = useGuides();
+  const { guides, loading, saveGuide } = useGuides();
   const { projects } = useProjects();
 
-  const [localGuide, setLocalGuide] = useState(null);
-  const [fetching, setFetching] = useState(false);
-
-  const guide = guides.find((g) => String(g.id) === String(guideId)) || localGuide;
+  const getProject = (item) => item.project || projects.find((p) => Number(p.id) === Number(item.projectId));
+  const routeGuide = projectTag && guideTag
+    ? guides.find((item) => {
+      const project = getProject(item);
+      return project && getProjectSlug(project) === projectTag && getGuideSlug(item) === guideTag;
+    })
+    : null;
+  const legacyGuide = legacyGuideId
+    ? guides.find((item) => String(item.id) === String(legacyGuideId))
+    : null;
+  const guide = routeGuide || legacyGuide;
+  const project = guide ? getProject(guide) : null;
 
   useEffect(() => {
-    if (!guide && guideId) {
-      setFetching(true);
-      getGuide(guideId)
-        .then((g) => setLocalGuide(g))
-        .finally(() => setFetching(false));
-    }
-  }, [guide, guideId, getGuide]);
+    if (!legacyGuideId || !guide || !project || loading) return;
+    const query = searchParams.toString();
+    navigate(`${getGuidePath(guide, project)}${query ? `?${query}` : ''}`, { replace: true });
+  }, [legacyGuideId, guide, project, loading, navigate, searchParams]);
 
-  if (loading || fetching) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center gap-3 py-20 text-sm text-[var(--text-muted)]">
         <Loader2 size={20} className="animate-spin text-[var(--accent)]" />
@@ -223,9 +230,8 @@ const GuideEditor = () => {
     );
   }
 
-  const project = guide.project || projects.find((p) => Number(p.id) === Number(guide.projectId));
   const related = guides.filter(
-    (g) => Number(g.projectId) === Number(guide.projectId) && String(g.id) !== String(guide.id)
+    (item) => Number(item.projectId) === Number(guide.projectId) && String(item.id) !== String(guide.id)
   );
 
   return (

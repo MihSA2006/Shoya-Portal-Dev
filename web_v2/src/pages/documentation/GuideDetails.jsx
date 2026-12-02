@@ -1,16 +1,19 @@
 import { BookOpen, Pencil } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useGuides } from '../../context/guidesContext';
 import { parseMarkdown } from '../../utils/markdown';
+import { getGuidePath, getGuideSlug, getProjectSlug } from '../../utils/documentation';
 import MarkdownView from '../../components/guides/MarkdownView';
 import StatusPill from '../../components/endpoints/StatusPill';
 
 const GuideDetails = ({ project }) => {
-  const { guideId } = useParams();
+  const { guideTag } = useParams();
   const { guides, loading } = useGuides();
-  const guide = guides.find(
-    (item) => String(item.id) === String(guideId) && String(item.projectId) === String(project.id)
-  );
+  const projectGuides = guides.filter((item) => String(item.projectId) === String(project.id));
+  const guide = projectGuides.find((item) => getGuideSlug(item) === guideTag)
+    || (Number.isInteger(Number(guideTag))
+      ? projectGuides.find((item) => String(item.id) === guideTag)
+      : null);
 
   if (loading) {
     return <p role="status" className="py-8 text-center text-sm text-[var(--text-muted)]">Chargement du guide…</p>;
@@ -26,6 +29,10 @@ const GuideDetails = ({ project }) => {
     );
   }
 
+  if (getGuideSlug(guide) !== guideTag) {
+    return <Navigate to={`/documentation/${getProjectSlug(project)}/guides/${getGuideSlug(guide)}`} replace />;
+  }
+
   const { blocks } = parseMarkdown(guide.content);
 
   return (
@@ -36,7 +43,7 @@ const GuideDetails = ({ project }) => {
           <h1 className="truncate font-display text-xl font-semibold">{guide.title}</h1>
           <StatusPill tone={guide.status === 'published' ? 'accent' : 'admin'} label={guide.status === 'published' ? 'Publié' : 'Brouillon'} />
         </div>
-        <Link to={`/guides/${guide.id}`} className="btn btn-outline">
+        <Link to={getGuidePath(guide, project)} className="btn btn-outline">
           <Pencil size={16} /> Modifier
         </Link>
       </header>

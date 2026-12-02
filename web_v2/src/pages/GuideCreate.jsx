@@ -3,6 +3,7 @@ import { useGuides } from '../context/guidesContext';
 import { useProjects } from '../context/ProjectsContext';
 import GuideList from '../components/guides/GuideList';
 import NewGuideForm from '../components/guides/NewGuideForm';
+import { getGuidePath } from '../utils/documentation';
 
 /** Point d'entrée « Guides » : liste des guides + formulaire (projet, titre) → éditeur Markdown. */
 const GuideCreate = () => {
@@ -13,7 +14,8 @@ const GuideCreate = () => {
   const create = async (data) => {
     const created = await createGuide(data);
     if (created?.id) {
-      navigate(`/guides/${created.id}`);
+      const project = created.project || projects.find((item) => Number(item.id) === Number(created.projectId));
+      navigate(getGuidePath(created, project));
     }
   };
 

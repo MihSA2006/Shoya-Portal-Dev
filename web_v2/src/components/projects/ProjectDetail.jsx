@@ -9,6 +9,7 @@ import ProjectTabs from './Downloads/ProjectTabs.jsx';
 import GeneralTab from './tabs/GeneralTab.jsx';
 import DescriptionTab from './tabs/DescriptionTab.jsx';
 import GithubTab from './tabs/GithubTab.jsx';
+import CIIntegrationTab from './tabs/CIIntegrationTab.jsx';
 
 /** Panneau de détail. Utiliser key={project.id} pour réinitialiser le brouillon à chaque projet. */
 const ProjectDetail = ({ project, onSave, onDelete }) => {
@@ -68,6 +69,7 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
           {tab === 'general' && <GeneralTab draft={draft} onChange={change} />}
           {tab === 'description' && <DescriptionTab draft={draft} onChange={change} />}
           {tab === 'github' && <GithubTab draft={draft} onChange={change} />}
+          {tab === 'ci' && <CIIntegrationTab project={draft} />}
         </div>
 
         <footer className="mt-4 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[var(--border)] pt-4">

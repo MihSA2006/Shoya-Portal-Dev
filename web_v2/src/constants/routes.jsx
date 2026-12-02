@@ -64,7 +64,8 @@ const HIDDEN_ROUTES = [
   { path: '/endpoints/new', title: `Créer un endpoint | ${SUFFIX}`, element: <EndpointCreate /> },
   // /guides/new : compatibilité du lien de création du WorkspaceSidebar.
   { path: '/guides/new', element: <Navigate to="/guides" replace /> },
-  { path: '/guides/:guideId', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor /> },
+  { path: '/guides/:projectTag/:guideTag', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor /> },
+  { path: '/guides/:legacyGuideId', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor /> },
   { path: '/documentation/:projectSlug/*', title: `Documentation | ${SUFFIX}`, element: <DocumentationProject /> },
 ];
 

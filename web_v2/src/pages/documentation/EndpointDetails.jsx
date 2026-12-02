@@ -19,6 +19,7 @@ import EndpointHeader from '../../components/documentation/endpoint/EndpointHead
 import EndpointRoute from '../../components/documentation/endpoint/EndpointRoute';
 import ErrorsCard from '../../components/documentation/endpoint/ErrorsCard';
 import HeadersTable from '../../components/documentation/endpoint/HeadersTable';
+import ParametersTable from '../../components/documentation/endpoint/ParametersTable';
 import RequestBodyCard from '../../components/documentation/endpoint/RequestBodyCard';
 import ResponseCard from '../../components/documentation/endpoint/ResponseCard';
 import EndpointEditor from '../../components/documentation/endpoint/edit/EndpointEditor';
@@ -181,6 +182,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
 
               <AuthInfo auth={details.auth} permission={details.permission} />
               <HeadersTable headers={details.headers} />
+              {details.parameters.length > 0 && <ParametersTable parameters={details.parameters} />}
               {details.body && <RequestBodyCard body={details.body} format={bodyFormat} onFormat={setBodyFormat} />}
 
               <div className="ep-cols">

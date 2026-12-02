@@ -10,13 +10,13 @@ const RequestBodyCard = ({ body, format = 'json', onFormat }) => (
     title="Corps de la requête"
     action={onFormat ? <BodyFormatSwitch value={format} onChange={onFormat} /> : null}
   >
-    {body.fields.length === 0 ? (
+    {body.fields.length === 0 && !body.example ? (
       <p className="border border-dashed border-[var(--border-strong)] py-8 text-center text-sm text-[var(--text-muted)]">
         Schéma de requête non documenté pour cet endpoint.
       </p>
     ) : (
       <div className="ep-cols">
-        <SchemaTree fields={body.fields} />
+        {body.fields.length > 0 && <SchemaTree fields={body.fields} />}
         <div>
           <p className="mb-2 text-sm font-medium text-[var(--text)]">
             Exemple <span className="font-normal text-[var(--text-muted)]">· {format === 'form-data' ? 'multipart/form-data' : 'application/json'}</span>

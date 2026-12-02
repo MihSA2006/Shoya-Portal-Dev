@@ -2,7 +2,7 @@ export const isConnected = (project) => Boolean(project.repo && project.github.t
 
 export const currentVersion = (project) => project.docs.versions.at(-1);
 
-const slugify = (value) =>
+export const slugify = (value = '') =>
   value
     .trim()
     .toLowerCase()
@@ -12,6 +12,17 @@ const slugify = (value) =>
     .replace(/^-|-$/g, '');
 
 export const getProjectSlug = (project) => slugify(project.name) || 'projet';
+
+export const getProjectKeySlug = (project) => slugify(project.key || project.prefix) || getProjectSlug(project);
+
+export const getGuideSlug = (guide) => slugify(guide.tag || guide.title) || 'guide';
+
+export const getGuidePath = (guide, project) => {
+  const projectTag = project
+    ? getProjectSlug(project)
+    : slugify(guide.project?.name) || 'projet';
+  return `/guides/${projectTag}/${getGuideSlug(guide)}`;
+};
 
 export const getEndpointSlug = (endpoint) =>
   slugify(endpoint.name) || slugify(endpoint.path) || 'endpoint';

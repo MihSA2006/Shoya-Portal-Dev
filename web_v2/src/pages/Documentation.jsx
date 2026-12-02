@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CARD_TONES, RECENTLY_UPDATED, RECENTLY_VIEWED } from '../constants/documentation';
 import { useProjects } from '../context/ProjectsContext';
+import { useEndpoints } from '../context/endpointsContext';
 import { summarize } from '../utils/documentation';
+import { summarizeEndpoints } from '../utils/endpoints';
 import DocsHeader from '../components/documentation/DocsHeader';
 import DocProjectCard from '../components/documentation/DocProjectCard';
 import RecentlyUpdated from '../components/documentation/RecentlyUpdated';
@@ -13,21 +15,37 @@ import useInitialSkeleton from '../hooks/useInitialSkeleton';
 const Documentation = () => {
   const loading = useInitialSkeleton();
   const { projects } = useProjects();
+  const { getCategories, loading: endpointsLoading } = useEndpoints();
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
 
-  const stats = useMemo(() => summarize(projects), [projects]);
+  const projectsWithDocStats = useMemo(
+    () => projects.map((project) => {
+      const endpoints = summarizeEndpoints(getCategories(project.id));
+      const useLiveStats = Boolean(project.createdAt) || (endpoints.hasLiveData && endpoints.total > 0);
+      return {
+        ...project,
+        docs: {
+          ...project.docs,
+          endpoints: useLiveStats ? endpoints.total : project.docs.endpoints,
+          coverage: useLiveStats ? endpoints.coverage ?? 0 : project.docs.coverage,
+        },
+      };
+    }),
+    [projects, getCategories]
+  );
+  const stats = useMemo(() => summarize(projectsWithDocStats), [projectsWithDocStats]);
 
   const entries = useMemo(
-    () => projects.map((project, i) => ({ project, tone: CARD_TONES[i % CARD_TONES.length] })),
-    [projects]
+    () => projectsWithDocStats.map((project, i) => ({ project, tone: CARD_TONES[i % CARD_TONES.length] })),
+    [projectsWithDocStats]
   );
 
   const visibleProjects = entries.filter(({ project: p }) =>
     !q || [p.name, p.prefix, p.repo, p.tagline].some((v) => v.toLowerCase().includes(q))
   );
 
-  if (loading) return <DocumentationSkeleton />;
+  if (loading || endpointsLoading) return <DocumentationSkeleton />;
 
   // Associe chaque événement à son projet (les projets supprimés sont ignorés).
   const resolve = (list) => {

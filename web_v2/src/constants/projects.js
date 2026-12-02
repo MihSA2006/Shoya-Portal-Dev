@@ -2,6 +2,7 @@ export const PROJECT_TABS = [
   { id: 'general', label: 'Général' },
   { id: 'description', label: 'Description' },
   { id: 'github', label: 'Connexion GitHub' },
+  { id: 'ci', label: 'CI & OpenAPI' },
 ];
 
 export const STAGES = {

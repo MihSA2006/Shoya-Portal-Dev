@@ -4,7 +4,7 @@ import { BookOpen, ChevronDown, Home, PanelLeftOpen } from 'lucide-react';
 import ProjectBrand from './ProjectBrand';
 import ProjectNavGroup from './ProjectNavGroup';
 import ProjectPromo from './ProjectPromo';
-import { getEndpointSlug, getProjectSlug } from '../../../utils/documentation';
+import { getEndpointSlug, getGuideSlug, getProjectSlug } from '../../../utils/documentation';
 
 const ENDPOINT_PATH = '/documentation/:projectSlug/endpoints/:endpointSlug';
 
@@ -72,7 +72,7 @@ const ProjectSidebar = ({ project, categories, guides = [] }) => {
                 {guides.map((guide) => (
                   <NavLink
                     key={guide.id}
-                    to={`${base}/guides/${guide.id}`}
+                    to={`${base}/guides/${getGuideSlug(guide)}`}
                     onClick={closeMobile}
                     className={({ isActive }) =>
                       `flex h-10 items-center gap-3 px-3.5 text-[13px] transition-colors ${

@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ENVIRONMENTS } from '../../constants/projects';
+import { EMPTY_OVERVIEW } from '../../constants/overview';
+import activityApi from '../../api/activity.api';
 import { envHealth, getBaseUrl, getOverview, overallStatus, resolveQuickStart } from '../../utils/overview';
+import { summarizeEndpoints } from '../../utils/endpoints';
 import ApiHealthCard from '../../components/documentation/overview/ApiHealthCard';
 import DocHealthCard from '../../components/documentation/overview/DocHealthCard';
 import LatestChangesCard from '../../components/documentation/overview/LatestChangesCard';
@@ -15,10 +18,49 @@ import useInitialSkeleton from '../../hooks/useInitialSkeleton';
 /** Vue d'ensemble : même page pour tous les projets. Utiliser key={project.id} pour réinitialiser l'état. */
 const ProjectOverview = ({ project, categories }) => {
   const loading = useInitialSkeleton();
-  const overview = getOverview(project.id);
+  const overview = project.createdAt ? EMPTY_OVERVIEW : getOverview(project.id);
+  const endpointSummary = summarizeEndpoints(categories);
+  const docStats = project.createdAt
+    ? {
+        ...endpointSummary,
+        coverage: endpointSummary.coverage ?? 0,
+        incomplete: Math.max(endpointSummary.total - endpointSummary.complete - endpointSummary.inReview, 0),
+      }
+    : null;
 
   // Environnement affiché : staging par défaut, sinon le premier dont l'URL est renseignée.
   const [env, setEnv] = useState(() => ['staging', 'production', 'local'].find((k) => project.environments[k]) ?? 'staging');
+  const [activity, setActivity] = useState({ loading: true, changes: [], error: '' });
+
+  useEffect(() => {
+    let active = true;
+
+    activityApi.list({ projectId: project.id, limit: 8 })
+      .then((rows) => {
+        if (!Array.isArray(rows)) throw new Error('Format de réponse des activités invalide.');
+        const changes = rows.map((row) => {
+          const createdAt = new Date(row.createdAt).getTime();
+          return {
+            id: row.id,
+            text: row.message,
+            minutes: Number.isFinite(createdAt) ? Math.max(0, Math.floor((Date.now() - createdAt) / 60000)) : null,
+            tone: row.type?.startsWith('openapi.') ? 'lead' : 'accent',
+          };
+        });
+        if (active) setActivity({ loading: false, changes, error: '' });
+      })
+      .catch((error) => {
+        if (active) {
+          setActivity({
+            loading: false,
+            changes: [],
+            error: error.message || 'Impossible de charger les activités du projet.',
+          });
+        }
+      });
+
+    return () => { active = false; };
+  }, [project.id]);
 
   const baseUrl = getBaseUrl(project, env);
   const quickStart = resolveQuickStart(overview, categories);
@@ -38,8 +80,12 @@ const ProjectOverview = ({ project, categories }) => {
           </div>
 
           <div className="grid gap-5 xl:grid-cols-2">
-            <DocHealthCard project={project} overview={overview} />
-            <LatestChangesCard changes={overview.changes} />
+            <DocHealthCard project={project} overview={overview} stats={docStats} />
+            <LatestChangesCard
+              changes={activity.changes.length ? activity.changes : overview.changes}
+              loading={activity.loading}
+              error={activity.error}
+            />
           </div>
         </div>
 

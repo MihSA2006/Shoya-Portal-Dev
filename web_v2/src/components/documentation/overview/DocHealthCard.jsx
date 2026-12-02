@@ -12,8 +12,8 @@ const Row = ({ color, value, label }) => (
   </div>
 );
 
-const DocHealthCard = ({ project, overview }) => {
-  const c = docHealthCounts(project, overview);
+const DocHealthCard = ({ project, overview, stats }) => {
+  const c = stats ?? docHealthCounts(project, overview);
 
   return (
     <OverviewCard icon={ShieldCheck} title="Santé de la documentation" subtitle="Couverture des endpoints et statut de la documentation.">

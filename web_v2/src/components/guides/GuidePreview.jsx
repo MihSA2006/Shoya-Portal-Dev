@@ -32,7 +32,7 @@ const GuidePreview = ({ content, project, related }) => {
               <p className="py-10 text-center text-sm text-[var(--text-muted)]">Commencez à écrire pour voir l'aperçu.</p>
             )}
           </article>
-          <GuideAside callouts={callouts} related={related} headings={headings} onGoTo={goTo} />
+          <GuideAside project={project} callouts={callouts} related={related} headings={headings} onGoTo={goTo} />
         </div>
       </div>
     </div>

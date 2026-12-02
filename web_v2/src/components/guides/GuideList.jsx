@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { BookOpen, Eye, Loader2, Pencil } from 'lucide-react';
 import StatusPill from '../endpoints/StatusPill';
+import { getGuidePath } from '../../utils/documentation';
 
 /** Liste des guides : consultation directe et accès à l'éditeur Markdown. */
 const GuideList = ({ guides, projects, loading }) => {
@@ -30,6 +31,7 @@ const GuideList = ({ guides, projects, loading }) => {
         <ul className="space-y-3">
           {sorted.map((guide) => {
             const project = guide.project || getProject(guide.projectId);
+            const guidePath = getGuidePath(guide, project);
             return (
               <li
                 key={guide.id}
@@ -41,7 +43,7 @@ const GuideList = ({ guides, projects, loading }) => {
                   </span>
                   <div className="min-w-0 flex-1">
                     <Link
-                      to={`/guides/${guide.id}?mode=preview`}
+                      to={`${guidePath}?mode=preview`}
                       className="block truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)]"
                     >
                       {guide.title}
@@ -55,7 +57,7 @@ const GuideList = ({ guides, projects, loading }) => {
 
                 <div className="flex items-center gap-2">
                   <Link
-                    to={`/guides/${guide.id}?mode=preview`}
+                    to={`${guidePath}?mode=preview`}
                     className="btn btn-sm btn-outline inline-flex items-center gap-1.5 text-xs"
                     title="Consulter le guide"
                   >
@@ -63,7 +65,7 @@ const GuideList = ({ guides, projects, loading }) => {
                     <span>Consulter</span>
                   </Link>
                   <Link
-                    to={`/guides/${guide.id}?mode=split`}
+                    to={`${guidePath}?mode=split`}
                     className="btn btn-sm btn-outline inline-flex items-center gap-1.5 text-xs"
                     title="Modifier dans l'éditeur Markdown"
                   >

@@ -1,7 +1,26 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
-/** Arbre du schéma de corps de requête (objet plat). */
+const SchemaFields = ({ fields }) => (
+  <ul className="ml-2 mt-2 space-y-2.5 border-l border-[var(--border-strong)] pl-0">
+    {fields.map((field) => (
+      <li key={field.name} className="pl-0">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-px w-3 shrink-0 bg-[var(--border-strong)]" />
+          <span className="font-medium text-[var(--text)]">{field.name}</span>
+          <span className="text-xs text-[var(--text-muted)]">{field.type}</span>
+          {field.required && <span className="text-xs text-[var(--text-muted)]">(requis)</span>}
+          {field.description && (
+            <span className="min-w-0 truncate text-xs text-[var(--text-muted)]" title={field.description}>— {field.description}</span>
+          )}
+        </div>
+        {field.children?.length > 0 && <SchemaFields fields={field.children} />}
+      </li>
+    ))}
+  </ul>
+);
+
+/** Arbre du schéma de corps de requête. */
 const SchemaTree = ({ fields }) => {
   const [open, setOpen] = useState(true);
 
@@ -11,21 +30,7 @@ const SchemaTree = ({ fields }) => {
         {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
         object <span className="text-[var(--text-muted)]">{`{${fields.length}}`}</span>
       </button>
-      {open && (
-        <ul className="ml-2 mt-2 space-y-2.5 border-l border-[var(--border-strong)] pl-0">
-          {fields.map((f) => (
-            <li key={f.name} className="flex items-center gap-3">
-              <span aria-hidden="true" className="h-px w-3 shrink-0 bg-[var(--border-strong)]" />
-              <span className="font-medium text-[var(--text)]">{f.name}</span>
-              <span className="text-xs text-[var(--text-muted)]">{f.type}</span>
-              {f.required && <span className="text-xs text-[var(--text-muted)]">(requis)</span>}
-              {f.description && (
-                <span className="min-w-0 truncate text-xs text-[var(--text-muted)]" title={f.description}>— {f.description}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {open && <SchemaFields fields={fields} />}
     </div>
   );
 };

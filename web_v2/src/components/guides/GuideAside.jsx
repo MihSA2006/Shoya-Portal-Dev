@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Info, ShieldAlert, StickyNote } from 'lucide-react';
 import { CALLOUTS } from '../../utils/markdown';
+import { getGuidePath } from '../../utils/documentation';
 import { renderInline } from './MarkdownView';
 
 const ICONS = { TIP: Info, NOTE: StickyNote, IMPORTANT: AlertTriangle, WARNING: ShieldAlert };
@@ -13,7 +14,7 @@ const Box = ({ title, children }) => (
 );
 
 /** Colonne latérale de l'aperçu : encadrés, sujets liés (autres guides du projet) et sommaire. */
-const GuideAside = ({ callouts, related, headings, onGoTo }) => {
+const GuideAside = ({ project, callouts, related, headings, onGoTo }) => {
   const toc = headings.filter((h) => h.level === 2);
 
   return (
@@ -34,7 +35,7 @@ const GuideAside = ({ callouts, related, headings, onGoTo }) => {
           <ul className="space-y-2 text-sm">
             {related.map((g) => (
               <li key={g.id}>
-                <Link to={`/guides/${g.id}`} className="text-[var(--cyan)] hover:underline">{g.title} →</Link>
+                <Link to={getGuidePath(g, project)} className="text-[var(--cyan)] hover:underline">{g.title} →</Link>
               </li>
             ))}
           </ul>

@@ -19,7 +19,10 @@ const Item = ({ icon: Icon, label, children }) => (
 
 /** Bandeau de métadonnées : développeur, dernière mise à jour, tâche, PR, dépôt, synchro OpenAPI. */
 const EndpointFooter = ({ project, meta }) => {
-  const synced = meta.openapiMinutes != null;
+  const synced = meta.openapiSynced || meta.openapiMinutes != null;
+  const syncLabel = meta.openapiMinutes != null
+    ? `OpenAPI synchronisé • ${formatAgo(meta.openapiMinutes)}`
+    : 'OpenAPI synchronisé';
 
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-[var(--border)] pt-5">
@@ -53,7 +56,7 @@ const EndpointFooter = ({ project, meta }) => {
         className="tone-badge flex h-10 items-center gap-2 px-4 text-xs font-semibold uppercase tracking-wide"
       >
         <CheckCircle2 size={16} />
-        {synced ? `OpenAPI synchronisé • ${formatAgo(meta.openapiMinutes)}` : 'OpenAPI non synchronisé'}
+        {synced ? syncLabel : 'OpenAPI non synchronisé'}
       </span>
     </footer>
   );

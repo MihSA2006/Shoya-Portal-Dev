@@ -2,9 +2,13 @@ import { History } from 'lucide-react';
 import { formatAgo } from '../../../utils/time';
 import OverviewCard from './OverviewCard';
 
-const LatestChangesCard = ({ changes }) => (
+const LatestChangesCard = ({ changes, loading = false, error = '' }) => (
   <OverviewCard icon={History} title="Derniers changements" subtitle="Mises à jour récentes de l'API.">
-    {changes.length === 0 ? (
+    {error ? (
+      <p role="alert" className="py-8 text-center text-sm text-[var(--danger)]">{error}</p>
+    ) : loading ? (
+      <p role="status" className="py-8 text-center text-sm text-[var(--text-muted)]">Chargement des activités…</p>
+    ) : changes.length === 0 ? (
       <p className="py-8 text-center text-sm text-[var(--text-muted)]">Aucun changement récent.</p>
     ) : (
       <ul>

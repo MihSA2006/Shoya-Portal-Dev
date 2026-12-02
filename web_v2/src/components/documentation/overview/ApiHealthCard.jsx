@@ -6,11 +6,14 @@ import OverviewCard from './OverviewCard';
 
 /** Un clic sur un environnement le sélectionne (URL de base et exemple cURL). */
 const ApiHealthCard = ({ project, overview, env, onEnv }) => (
-  <OverviewCard icon={Activity} title="Santé de l'API" subtitle="État du système selon l'environnement.">
+  <OverviewCard icon={Activity} title="Santé de l'API" subtitle="Aucune intégration de monitoring ne fournit actuellement ces mesures.">
     <ul>
       {ENVIRONMENTS.map(({ key, label }) => {
         const { status, latency } = envHealth(project, overview, key);
         const { label: statusLabel, tone } = HEALTH_STATUS[status];
+        const healthLabel = status === 'unknown' && project.environments[key]
+          ? 'Données indisponibles'
+          : statusLabel;
         return (
           <li key={key} className="border-t border-[var(--border)] first:border-0">
             <button
@@ -27,7 +30,7 @@ const ApiHealthCard = ({ project, overview, env, onEnv }) => (
               </span>
               <span className="flex-1">
                 <span className="block text-sm font-medium text-[var(--text)]">{label}</span>
-                <span data-tone={tone} className="text-xs text-[var(--tone)]">{statusLabel}</span>
+                <span data-tone={tone} className="text-xs text-[var(--tone)]">{healthLabel}</span>
               </span>
               <span className="text-xs text-[var(--text-muted)]">{latency ?? '—'}</span>
               <ChevronRight size={16} className="shrink-0 text-[var(--text-muted)]" />

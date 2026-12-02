@@ -82,8 +82,9 @@ export const EndpointsProvider = ({ children }) => {
                 method: ep.method,
                 path: ep.path,
                 version: ep.version || 'v1',
-                status: ep.status,
+                status: ep.status === 'DEPRECATED' ? 'deprecated' : ep.status === 'PLANNED' ? 'draft' : 'active',
                 completeness: ep.completeness,
+                reviewState: ep.reviewState,
                 raw: full,
                 meta: {
                   lifecycle: mapStatusToLifecycle(ep.status),

@@ -102,6 +102,7 @@ export function toDraft(endpoint, details) {
       required: !!f.required,
       description: f.description ?? '',
       example: stringifyExample(f.example !== undefined ? f.example : body?.example?.[f.name]),
+      ...(f.children?.length ? { children: f.children } : {}),
     })),
     responseStatus: Number(details.response?.status) || 200,
     responseExample: details.response?.example ? JSON.stringify(details.response.example, null, 2) : '',
@@ -124,6 +125,7 @@ export function fromDraft(draft) {
       const field = { name: f.name.trim(), type: f.type, required: !!f.required };
       if (f.description.trim()) field.description = f.description.trim();
       if (parsed.ok && parsed.value !== undefined) field.example = parsed.value;
+      if (f.children?.length) field.children = f.children;
       return field;
     });
 

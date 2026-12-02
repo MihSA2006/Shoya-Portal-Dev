@@ -83,7 +83,7 @@ export const OVERVIEW_BY_PROJECT = {
 /** Valeurs par défaut (projet sans données d'exploitation). */
 export const EMPTY_OVERVIEW = {
   deployMinutes: null,
-  openPRs: 0,
+  openPRs: null,
   inReview: 0,
   health: {},
   quickStart: null,

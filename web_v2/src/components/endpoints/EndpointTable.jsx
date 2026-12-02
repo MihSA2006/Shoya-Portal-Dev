@@ -13,9 +13,9 @@ const COLUMNS = ['Méthode', 'Endpoint', 'Projet', 'Section', 'Version', 'Statut
 export const Owner = ({ handle }) => (
   <span className="flex items-center gap-2 whitespace-nowrap">
     <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--accent-tint)] text-xs font-semibold text-[var(--accent)]">
-      {ownerName(handle).charAt(0)}
+      {handle ? ownerName(handle).charAt(0) : '—'}
     </span>
-    {ownerName(handle)}
+    {handle ? ownerName(handle) : 'Non assigné'}
   </span>
 );
 
@@ -49,7 +49,7 @@ const EndpointTable = ({ rows, density }) => {
                 </span>
               </td>
               <td className={`px-3 ${pad} text-[var(--text-soft)]`}>{r.section}</td>
-              <td className={`px-3 ${pad} text-[var(--text-soft)]`}>{r.version}</td>
+              <td className={`px-3 ${pad} text-[var(--text-soft)]`}>{r.version || 'Non renseignée'}</td>
               <td className={`px-3 ${pad}`}><StatusPill {...LIFECYCLE[r.lifecycle]} /></td>
               <td className={`px-3 ${pad}`}><StatusPill {...DOC_STATUS[r.doc]} /></td>
               <td className={`px-3 ${pad} text-[var(--text-soft)]`}><Owner handle={r.owner} /></td>

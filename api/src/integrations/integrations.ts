@@ -266,13 +266,30 @@ export class IntegrationsController {
     });
   }
 
-  /** Reprend les exemples Swagger seulement s'il n'y en a pas déjà (et sans secret). */
-  private async writeExamples(endpointId: number, op: { requestExample: unknown; responseExample: { status: number; body: unknown } | null }, previous: { kind: string }[]) {
+  /** Importe les exemples OpenAPI sans remplacer une valeur déjà documentée. */
+  private async writeExamples(endpointId: number, op: { requestExample: unknown; responseExample: { status: number; body: unknown } | null }, previous: { id: number; kind: string; body: string; order: number }[]) {
     const add = async (kind: 'REQUEST' | 'RESPONSE_SUCCESS', body: unknown, httpStatus: number | null) => {
-      if (body === undefined || previous.some((x) => x.kind === kind)) return;
+      if (body === undefined) return;
+      const existing = previous.find((example) => example.kind === kind);
+      if (existing) {
+        let current: unknown;
+        try {
+          current = JSON.parse(existing.body);
+        } catch {
+          return;
+        }
+        const isEmpty = current !== null && typeof current === 'object' && Object.keys(current).length === 0;
+        if (!isEmpty) return;
+      }
+
       const text = JSON.stringify(body, null, 2);
       if (findSecrets(text).length) return;
-      await this.prisma.example.create({ data: { endpointId, kind, body: text, httpStatus, title: 'Depuis Swagger', order: previous.length } });
+      const data = { body: text, httpStatus, title: 'Depuis Swagger' };
+      if (existing) {
+        await this.prisma.example.update({ where: { id: existing.id }, data });
+      } else {
+        await this.prisma.example.create({ data: { endpointId, kind, ...data, order: previous.length } });
+      }
     };
     await add('REQUEST', op.requestExample, null);
     if (op.responseExample) await add('RESPONSE_SUCCESS', op.responseExample.body, op.responseExample.status);

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Search } from 'lucide-react';
-import { ABSENCE_STATUSES, ABSENCE_TYPES, DEFAULT_REQUEST_FILTERS, EMPLOYEES, PERIOD_FILTERS } from '../../constants/absences';
+import { ABSENCE_STATUSES, ABSENCE_TYPES, DEFAULT_REQUEST_FILTERS, PERIOD_FILTERS } from '../../constants/absences';
 import SelectField from '../tasks/detail/SelectField';
 
 const withAll = (label, list) => [{ id: 'all', label }, ...list];
@@ -8,7 +8,7 @@ const STATUS_OPTIONS = withAll('Tous les statuts', ABSENCE_STATUSES);
 const TYPE_OPTIONS = withAll('Tous les types', ABSENCE_TYPES);
 const PERIOD_OPTIONS = withAll('Toute période', PERIOD_FILTERS);
 
-const RequestsFilters = ({ filters, onChange, onReset, employees = EMPLOYEES }) => {
+const RequestsFilters = ({ filters, onChange, onReset, employees = [] }) => {
   const dirty = JSON.stringify(filters) !== JSON.stringify(DEFAULT_REQUEST_FILTERS);
   const employeeOptions = useMemo(() => withAll('Tous les collaborateurs', employees), [employees]);
 

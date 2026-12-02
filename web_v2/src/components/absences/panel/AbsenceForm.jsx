@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { CalendarDays, Clock, Paperclip, X } from 'lucide-react';
-import { ABSENCE_TYPES, DEFAULT_HOURS, EMPLOYEES, VALIDATORS } from '../../../constants/absences';
+import { ABSENCE_TYPES, DEFAULT_HOURS } from '../../../constants/absences';
 import { findConflict, formatDuration } from '../../../utils/absences';
 import { countWorkingDays, hoursBetween, todayISO } from '../../../utils/calendar';
 import Dropdown from '../../ui/Dropdown';
@@ -65,7 +65,7 @@ const Select = ({ id, value, onChange, options, placeholder, icon: Icon, invalid
   />
 );
 
-const AbsenceForm = ({ initial, prefill, absences, employees = EMPLOYEES, submitLabel, onSubmit, onCancel }) => {
+const AbsenceForm = ({ initial, prefill, absences, employees = [], submitLabel, onSubmit, onCancel }) => {
   const [values, setValues] = useState(() => buildInitial(initial, prefill));
   const [errors, setErrors] = useState({});
   const fileRef = useRef(null);
@@ -93,6 +93,7 @@ const AbsenceForm = ({ initial, prefill, absences, employees = EMPLOYEES, submit
 
   const hasDates = values.startDate && values.endDate && values.endDate >= values.startDate;
   const duration = hasDates ? formatDuration(values) : '—';
+  const validators = employees.filter((employee) => String(employee.id) !== String(values.employeeId));
 
   return (
     <form className="flex h-full flex-col" onSubmit={submit} noValidate>
@@ -203,7 +204,7 @@ const AbsenceForm = ({ initial, prefill, absences, employees = EMPLOYEES, submit
 
         <Block label="Validateur" htmlFor="abs-validator" required error={errors.validatorId}>
           <Select id="abs-validator" value={values.validatorId} onChange={(v) => set('validatorId', v)}
-            options={VALIDATORS} placeholder="Sélectionner un validateur…" invalid={Boolean(errors.validatorId)} />
+            options={validators} placeholder="Sélectionner un validateur…" invalid={Boolean(errors.validatorId)} />
         </Block>
 
         <div>

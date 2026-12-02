@@ -1,5 +1,4 @@
 import { Inbox } from 'lucide-react';
-import { ASSIGNEES_BY_ID, PROJECTS_BY_ID } from '../../constants/tasks';
 import TaskCard from './TaskCard';
 
 const TaskColumn = ({
@@ -47,8 +46,8 @@ const TaskColumn = ({
           <TaskCard
             key={task.id || task.code || task.key}
             task={task}
-            project={task.project || PROJECTS_BY_ID[task.projectId]}
-            assignee={task.assignee || ASSIGNEES_BY_ID[task.assigneeId]}
+            project={task.project}
+            assignee={task.assignee}
             canDrag={canDrag}
             isDragging={dragId === (task.code || task.key || task.id)}
             onDragStart={onDragStart}

@@ -1,15 +1,11 @@
-import { ENDPOINT_DETAILS, ERROR_CATALOG } from '../constants/endpointDetails';
-
 const BODY_METHODS = ['POST', 'PUT', 'PATCH'];
-const ACTIONS = { GET: 'read', POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' };
-const STATUS = { GET: 200, POST: 201, PUT: 200, PATCH: 200, DELETE: 204 };
 
 const parseExample = (value) => {
   if (typeof value !== 'string') return value ?? null;
   try {
     return JSON.parse(value);
   } catch {
-      return value;
+    return value;
   }
 };
 
@@ -24,9 +20,27 @@ const parameterFields = (params = []) => params.map((param) => ({
 
 const exampleOfKind = (examples, kind) => examples?.find((example) => example.kind === kind);
 
+const exampleFromFields = (fields) => {
+  const entries = fields.flatMap((field) => {
+    if (field.example !== undefined) return [[field.name, field.example]];
+    if (field.type === 'object' && field.children?.length) {
+      const nested = exampleFromFields(field.children);
+      if (nested) return [[field.name, nested]];
+    }
+    return [];
+  });
+  return entries.length ? Object.fromEntries(entries) : null;
+};
+
+const hasExampleData = (value) => {
+  if (value == null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'object') return Object.keys(value).length > 0;
+  return true;
+};
+
 /** Fusionne les détails documentés avec des valeurs déduites de la méthode et du chemin. */
 export const getEndpointDetails = (project, endpoint) => {
-  const custom = ENDPOINT_DETAILS[`${project.id}/${endpoint.id}`] ?? {};
   const raw = endpoint.raw ?? {};
   const rawParams = Array.isArray(raw.params) ? raw.params : [];
   const rawExamples = Array.isArray(raw.examples) ? raw.examples : [];
@@ -37,20 +51,17 @@ export const getEndpointDetails = (project, endpoint) => {
   const rawErrors = Array.isArray(raw.errorCodes)
     ? raw.errorCodes
     : null;
-  const fallbackErrors = [...(hasBody ? [400] : []), 401, 403, ...(endpoint.path.includes('{') ? [404] : []), 429, 500]
-    .map((code) => ({ code }));
-  const errors = (custom.errors ?? rawErrors ?? fallbackErrors).map((error) => {
-    const catalogEntry = ERROR_CATALOG[error.code];
-    return {
-      code: error.code,
-      title: error.title ?? error.message ?? catalogEntry?.title ?? `Erreur ${error.code}`,
-      description: error.description ?? error.explanation ?? catalogEntry?.description ?? '',
-    };
-  });
+  const errors = (rawErrors ?? []).map((error) => ({
+    code: error.code,
+    title: error.title ?? error.message ?? `Erreur ${error.code}`,
+    description: error.description ?? error.explanation ?? '',
+  }));
   const bodyFields = parameterFields(rawParams.filter((param) => param.location === 'BODY'));
-  const bodyExample = parseExample(rawRequest?.body);
-  const responseExample = parseExample(rawResponse?.body);
   const responseFields = parameterFields(rawParams.filter((param) => param.location === 'RESPONSE'));
+  const rawBodyExample = parseExample(rawRequest?.body);
+  const rawResponseExample = parseExample(rawResponse?.body);
+  const bodyExample = hasExampleData(rawBodyExample) ? rawBodyExample : exampleFromFields(bodyFields);
+  const responseExample = hasExampleData(rawResponseExample) ? rawResponseExample : exampleFromFields(responseFields);
   const parameters = rawParams
     .filter((param) => ['PATH', 'QUERY'].includes(param.location))
     .map((param) => ({
@@ -60,40 +71,26 @@ export const getEndpointDetails = (project, endpoint) => {
   const updatedAt = raw.updatedAt ?? null;
 
   return {
-    description: custom.description ?? raw.description ?? null,
-    auth: custom.auth ?? (raw.id ? raw.authRequired || 'Aucune' : 'Bearer Token'),
-    permission: custom.permission ?? (raw.id ? '—' : `${endpoint.category.id}:${ACTIONS[endpoint.method]}`),
-    headers: custom.headers ?? (raw.id
-      ? rawParams.filter((param) => param.location === 'HEADER').map((param) => ({
-          name: param.name,
-          type: param.type || 'string',
-          required: Boolean(param.required),
-          example: param.defaultValue ?? '',
-        }))
-      : [
-          { name: 'Authorization', type: 'string', required: true, example: 'Bearer YOUR_ACCESS_TOKEN' },
-          ...(hasBody ? [{ name: 'Content-Type', type: 'string', required: true, example: 'application/json' }] : []),
-        ]),
+    description: raw.description ?? null,
+    auth: raw.authRequired == null ? null : raw.authRequired === true ? 'Requise' : raw.authRequired === false ? 'Aucune' : raw.authRequired,
+    permission: raw.permission ?? null,
+    headers: rawParams.filter((param) => param.location === 'HEADER').map((param) => ({
+      name: param.name,
+      type: param.type || 'string',
+      required: Boolean(param.required),
+      ...(param.defaultValue != null ? { example: param.defaultValue } : {}),
+    })),
     parameters,
-    body: custom.body ?? (hasBody || bodyFields.length
+    body: hasBody || bodyFields.length || bodyExample !== null
       ? { fields: bodyFields, example: bodyExample && typeof bodyExample === 'object' ? bodyExample : null }
-      : null),
-    response: custom.response
-      ? { fields: responseFields, ...custom.response }
-      : {
-          fields: responseFields,
-          status: rawResponse?.httpStatus ?? STATUS[endpoint.method],
-          example: responseExample,
-        },
+      : null,
+    response: { fields: responseFields, status: rawResponse?.httpStatus ?? null, example: responseExample },
     errors,
-    notes: custom.notes ?? (raw.notes ? [raw.notes] : []),
+    notes: Array.isArray(raw.notes) ? raw.notes : raw.notes ? [raw.notes] : [],
     meta: {
-      developer: raw.owner?.name ? `@${raw.owner.name.toLowerCase().replace(/\s+/g, '')}` : project.docOwner,
+      developer: raw.owner?.name ? `@${raw.owner.name.toLowerCase().replace(/\s+/g, '')}` : project.docOwner || null,
       updated: updatedAt,
-      task: null,
-      pr: null,
       openapiSynced: Boolean(raw.inOpenApi),
-      ...custom.meta,
     },
   };
 };

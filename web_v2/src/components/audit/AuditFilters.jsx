@@ -10,7 +10,7 @@ const withIcon = (options, icon) => options.map((o) => ({ ...o, icon }));
  * Props :
  *  - filters       : { user, action, project, range, result }
  *  - onChange      : (patch) => void
- *  - userOptions   : [{ value, label }] issus de l'API (optionnel, fallback statique vide)
+ *  - userOptions   : [{ value, label }] issus de l'API
  *  - projectOptions: [{ value, label }] issus de l'API (optionnel)
  */
 export default function AuditFilters({ filters, onChange, userOptions = [], projectOptions = [] }) {

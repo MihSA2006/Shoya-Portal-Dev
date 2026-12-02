@@ -2,10 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Lock, X } from 'lucide-react';
 import {
-  ASSIGNEES as DEFAULT_ASSIGNEES,
-  CYCLES as DEFAULT_CYCLES,
   DESCRIPTION_MAX_LENGTH,
-  PROJECTS as DEFAULT_PROJECTS,
 } from '../../constants/tasks';
 import Dropdown from '../ui/Dropdown';
 
@@ -29,13 +26,9 @@ const Select = ({ label, value, onChange, options }) => (
 );
 
 const NewTaskModal = ({ defaults, onClose, onCreate, projects = [], users = [], cycles = [] }) => {
-  const projectOptions = projects.length > 0 ? projects : DEFAULT_PROJECTS;
-  const userOptions = users.length > 0
-    ? [{ id: 'unassigned', label: 'Non assigné' }, ...users.map((u) => ({ id: u.id, label: u.name || u.label }))]
-    : DEFAULT_ASSIGNEES;
-  const cycleOptions = cycles.length > 0
-    ? [{ id: 'nocycle', label: 'Hors cycle' }, ...cycles.map((c) => ({ id: c.id, label: c.label || `Cycle ${c.number}` }))]
-    : DEFAULT_CYCLES;
+  const projectOptions = projects.length ? projects : [{ id: '', label: 'Aucun projet disponible' }];
+  const userOptions = [{ id: 'unassigned', label: 'Non assigné' }, ...users.map((u) => ({ id: u.id, label: u.name || u.label }))];
+  const cycleOptions = [{ id: 'nocycle', label: 'Hors cycle' }, ...cycles.map((c) => ({ id: c.id, label: c.label || (c.number != null ? `Cycle ${c.number}` : String(c.id)) }))];
 
   const [form, setForm] = useState({
     title: '',
@@ -166,7 +159,7 @@ const NewTaskModal = ({ defaults, onClose, onCreate, projects = [], users = [], 
             <button className="btn btn-outline" type="button" onClick={onClose} disabled={submitting}>
               Annuler
             </button>
-            <button className="btn btn-primary" type="submit" disabled={submitting}>
+            <button className="btn btn-primary" type="submit" disabled={submitting || projects.length === 0}>
               {submitting ? 'Création...' : 'Créer la tâche'}
             </button>
           </div>

@@ -27,6 +27,7 @@ const DocHealthCard = ({ project, overview, stats }) => {
           <Row color="var(--accent)" value={c.complete} label="Complets" />
           <Row color="var(--role-admin)" value={c.inReview} label="En relecture" />
           <Row color="var(--danger)" value={c.incomplete} label="Incomplets" />
+          {c.unknown > 0 && <Row color="var(--text-muted)" value={c.unknown} label="Non renseignés" />}
         </div>
       </div>
     </OverviewCard>

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ENDPOINTS_BY_PROJECT } from '../constants/endpoints';
 import endpointsApi from '../api/endpoints.api';
 import { EndpointsContext } from './endpointsContext';
 
@@ -15,8 +14,9 @@ export const mapStatusToLifecycle = (status) => {
     case 'DEPRECATED':
       return 'deprecated';
     case 'PLANNED':
-    default:
       return 'planned';
+    default:
+      return 'unknown';
   }
 };
 
@@ -40,8 +40,9 @@ export const mapLifecycleToStatus = (lifecycle) => {
 };
 
 export const mapCompletenessToDoc = (completeness, reviewState) => {
-  if (completeness >= 100) return 'complete';
   if (reviewState === 'IN_REVIEW') return 'review';
+  if (completeness == null) return 'unknown';
+  if (completeness >= 100) return 'complete';
   if (completeness > 50) return 'progress';
   return 'incomplete';
 };
@@ -78,11 +79,11 @@ export const EndpointsProvider = ({ children }) => {
               const full = listMap.get(ep.id) || ep;
               return {
                 id: ep.id,
-                name: ep.title,
+                name: ep.title || ep.path,
                 method: ep.method,
                 path: ep.path,
-                version: ep.version || 'v1',
-                status: ep.status === 'DEPRECATED' ? 'deprecated' : ep.status === 'PLANNED' ? 'draft' : 'active',
+                version: ep.version || '',
+                status: ep.status === 'DEPRECATED' ? 'deprecated' : ep.status === 'PLANNED' ? 'draft' : ep.status ? 'active' : '',
                 completeness: ep.completeness,
                 reviewState: ep.reviewState,
                 raw: full,
@@ -91,24 +92,58 @@ export const EndpointsProvider = ({ children }) => {
                   doc: mapCompletenessToDoc(ep.completeness, ep.reviewState),
                   owner: full.owner?.name
                     ? `@${full.owner.name.toLowerCase().replace(/\s+/g, '')}`
-                    : (proj.docOwner || '@dev'),
+                    : '',
                   minutes: full.updatedAt
                     ? Math.max(0, Math.floor((Date.now() - new Date(full.updatedAt).getTime()) / 60000))
-                    : 0,
-                  version: ep.version || 'v1',
+                    : null,
+                  version: ep.version || '',
                 },
               };
             }),
           }));
         });
         setCatalog(newCatalog);
-        setEndpointsList(list);
       } else {
-        setCatalog(ENDPOINTS_BY_PROJECT);
+        const newCatalog = {};
+        (Array.isArray(list) ? list : []).forEach((endpoint) => {
+          if (endpoint.projectId == null) return;
+          const projectId = endpoint.projectId;
+          const sectionId = endpoint.sectionId ?? endpoint.section?.id ?? 'uncategorized';
+          const sectionName = endpoint.section?.name ?? endpoint.sectionName ?? 'Endpoints';
+          const sections = newCatalog[projectId] ?? (newCatalog[projectId] = []);
+          let section = sections.find((item) => String(item.id) === String(sectionId));
+          if (!section) {
+            section = { id: sectionId, name: sectionName, icon: 'box', endpoints: [] };
+            sections.push(section);
+          }
+          section.endpoints.push({
+            id: endpoint.id,
+            name: endpoint.title || endpoint.name || endpoint.path,
+            method: endpoint.method,
+            path: endpoint.path,
+            version: endpoint.version || '',
+            status: endpoint.status === 'DEPRECATED' ? 'deprecated' : endpoint.status === 'PLANNED' ? 'draft' : endpoint.status ? 'active' : '',
+            completeness: endpoint.completeness,
+            reviewState: endpoint.reviewState,
+            raw: endpoint,
+            meta: {
+              lifecycle: mapStatusToLifecycle(endpoint.status),
+              doc: mapCompletenessToDoc(endpoint.completeness, endpoint.reviewState),
+              owner: endpoint.owner?.name ? `@${endpoint.owner.name.toLowerCase().replace(/\s+/g, '')}` : '',
+              minutes: endpoint.updatedAt
+                ? Math.max(0, Math.floor((Date.now() - new Date(endpoint.updatedAt).getTime()) / 60000))
+                : null,
+              version: endpoint.version || '',
+            },
+          });
+        });
+        setCatalog(newCatalog);
       }
+      setEndpointsList(Array.isArray(list) ? list : []);
     } catch (err) {
-      console.warn('Impossible de charger les endpoints depuis l’API, utilisation du cache initial', err);
-      setCatalog((curr) => (Object.keys(curr).length > 0 ? curr : ENDPOINTS_BY_PROJECT));
+      console.error('Impossible de charger les endpoints depuis l’API.', err);
+      setCatalog({});
+      setEndpointsList([]);
     } finally {
       setLoading(false);
     }
@@ -149,7 +184,7 @@ export const EndpointsProvider = ({ children }) => {
         method: (method || 'GET').toUpperCase(),
         path: cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`,
         title: cleanTitle,
-        version: version || 'v1',
+        version: version || undefined,
         status: mapLifecycleToStatus(status),
         description: description || undefined,
         authRequired: authRequired || undefined,

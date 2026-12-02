@@ -24,7 +24,7 @@ const EndpointStats = ({ stats }) => (
       tone="lead"
       label="Documentation complète"
       value={<>{stats.complete} <span className="text-base text-[var(--text-muted)]">/ {stats.total}</span></>}
-      hint={`${stats.coverage}% de couverture`}
+      hint={stats.coverage == null ? 'Aucune donnée de complétude' : `${stats.coverage}% de couverture`}
     />
     <Card icon={AlertTriangle} tone="admin" label="À traiter" value={stats.attention} hint="Documentation incomplète ou en relecture" />
   </section>

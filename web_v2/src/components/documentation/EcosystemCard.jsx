@@ -13,7 +13,7 @@ const EcosystemCard = ({ stats }) => (
         <Stat value={stats.projects} label="Projets" />
         <Stat value={stats.endpoints} label="Endpoints" />
         <Stat value={stats.versions} label="Versions" />
-        <Stat value={`${stats.coverage}%`} label="Couverture" />
+        <Stat value={stats.coverage == null ? '—' : `${stats.coverage}%`} label="Couverture" />
       </div>
     </div>
   </div>

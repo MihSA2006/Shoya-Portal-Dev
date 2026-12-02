@@ -193,19 +193,21 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
           )}
         </div>
 
-        <aside className="ep-sticky">
-          {examples.length > 0 ? (
-            <CodeExamples
-              key={`${getEndpointSlug(baseEndpoint)}-${env}-${format}`}
-              examples={examples}
-              auto={editing}
-            />
-          ) : (
-            <p className="border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--text-muted)]">
-              Renseignez l'URL de cet environnement pour générer des exemples de code.
-            </p>
-          )}
-        </aside>
+        {(editing || url) && (
+          <aside className="ep-sticky">
+            {examples.length > 0 ? (
+              <CodeExamples
+                key={`${getEndpointSlug(baseEndpoint)}-${env}-${format}`}
+                examples={examples}
+                auto={editing}
+              />
+            ) : editing ? (
+              <p className="border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--text-muted)]">
+                Renseignez l'URL de cet environnement pour générer des exemples de code.
+              </p>
+            ) : null}
+          </aside>
+        )}
       </div>
 
       <EndpointFooter project={project} meta={details.meta} />

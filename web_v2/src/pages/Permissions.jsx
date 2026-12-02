@@ -114,6 +114,11 @@ const Permissions = () => {
           {errorFlash}
         </div>
       )}
+      {error && (
+        <p role="alert" className="border border-[var(--danger)] px-4 py-3 text-sm text-[var(--danger)]">
+          {error}
+        </p>
+      )}
 
       {/* Squelette de chargement */}
       {loading ? (

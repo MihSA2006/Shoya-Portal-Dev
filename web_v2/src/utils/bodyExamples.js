@@ -1,27 +1,14 @@
 import { buildExamples } from './codeExamples';
 
-/* ───────── Valeurs ───────── */
-export const sampleFor = (type) => {
-  switch (String(type).toLowerCase()) {
-    case 'number':
-    case 'integer': return 0;
-    case 'boolean': return true;
-    case 'object': return {};
-    case 'array': return [];
-    default: return 'string';
-  }
-};
-
 export const formatFormValue = (value) =>
   value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
 
-/** Paires [nom, valeur] du corps : depuis l'exemple, sinon depuis le schéma. */
+/** Paires [nom, valeur] issues uniquement d'un exemple documenté. */
 export function bodyEntries(body) {
-  if (!body) return [];
-  if (body.example && typeof body.example === 'object' && !Array.isArray(body.example)) {
+  if (body?.example && typeof body.example === 'object' && !Array.isArray(body.example)) {
     return Object.entries(body.example);
   }
-  return (body.fields ?? []).map((f) => [f.name, sampleFor(f.type)]);
+  return [];
 }
 
 /* ───────── Exemple du corps de la requête ───────── */
@@ -39,8 +26,13 @@ export function buildFormDataText(body) {
   return lines.join('\r\n');
 }
 
-export const buildBodyExampleText = (format, body) =>
-  format === 'form-data' ? buildFormDataText(body) : JSON.stringify(body?.example ?? {}, null, 2);
+export const buildBodyExampleText = (format, body) => {
+  if (format === 'form-data') return buildFormDataText(body);
+  if (body?.example == null) return '';
+  return typeof body.example === 'string'
+    ? body.example
+    : JSON.stringify(body.example, null, 2);
+};
 
 /* ───────── Exemples de code en form-data ───────── */
 const headerValue = (name) => {
@@ -120,7 +112,7 @@ function phpFormData({ method, url, headers, entries }) {
 export function buildEndpointExamples({ endpoint, details, url, format }) {
   const body = details.body;
 
-  if (format === 'form-data' && body) {
+  if (format === 'form-data' && body && bodyEntries(body).length > 0) {
     const headers = (details.headers ?? []).filter(
       (h) => !/^content-type$/i.test(h.name) && (h.required || /^authorization$/i.test(h.name))
     );

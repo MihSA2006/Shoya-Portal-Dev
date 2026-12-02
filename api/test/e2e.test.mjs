@@ -245,13 +245,42 @@ test('import Swagger en production : en production, écarts et endpoint non plan
           responses: { 201: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'string' } } } } } } },
         },
       },
-      '/v1/fees': { get: { tags: ['Frais'], summary: 'Lister les frais', parameters: [{ name: 'asset', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'ok' } } } },
+      '/v1/fees': {
+        get: { tags: ['Frais'], summary: 'Lister les frais', parameters: [{ name: 'asset', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'ok' } } },
+        post: {
+          tags: ['Frais'],
+          summary: 'Créer des frais',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    currency: { type: 'string', example: 'MGA' },
+                    amount: { type: 'number', example: 250 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'created',
+              content: {
+                'application/json': {
+                  schema: { type: 'object', properties: { id: { type: 'string', example: 'fee_01' } } },
+                },
+              },
+            },
+          },
+        },
+      },
     },
     components: { schemas: { Withdraw: { type: 'object', required: ['asset', 'amount', 'network'], properties: { asset: { type: 'string' }, amount: { type: 'number' }, network: { type: 'string', enum: ['TRC20', 'ERC20'] }, meta: { type: 'object', properties: { note: { type: 'string' } } } } } } },
   };
   const r = await api('POST', '/integrations/openapi?commit=abc123', { headers: { 'X-Project-Token': ctx.project.apiToken }, body: doc });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.deepEqual(r.data.added, ['GET /v1/fees']);
+  assert.deepEqual(r.data.added, ['GET /v1/fees', 'POST /v1/fees']);
   assert.equal(r.data.changed.length, 1);
   assert.ok(r.data.changed[0].diff.added.includes('BODY:network'));
   const e = await api('GET', `/endpoints/${ctx.endpointId}`, { token: ctx.admin });
@@ -259,6 +288,21 @@ test('import Swagger en production : en production, écarts et endpoint non plan
   assert.ok(e.data.prodAt);
   const net = e.data.params.find((p) => p.name === 'network');
   assert.equal(net.constraints, 'valeurs : TRC20, ERC20');
+  const imported = await api('GET', `/endpoints?projectId=${ctx.project.id}`, { token: ctx.admin });
+  const fees = imported.data.find((endpoint) => endpoint.method === 'POST' && endpoint.path === '/v1/fees');
+  assert.deepEqual(JSON.parse(fees.examples.find((example) => example.kind === 'REQUEST').body), { currency: 'MGA', amount: 250 });
+  assert.deepEqual(JSON.parse(fees.examples.find((example) => example.kind === 'RESPONSE_SUCCESS').body), { id: 'fee_01' });
+  await api('PUT', `/endpoints/${fees.id}/examples`, {
+    token: ctx.admin,
+    body: { examples: [
+      { kind: 'REQUEST', body: '{}' },
+      { kind: 'RESPONSE_SUCCESS', httpStatus: 201, body: '{}' },
+    ] },
+  });
+  await api('POST', '/integrations/openapi?commit=def456', { headers: { 'X-Project-Token': ctx.project.apiToken }, body: doc });
+  const refreshedFees = await api('GET', `/endpoints/${fees.id}`, { token: ctx.admin });
+  assert.deepEqual(JSON.parse(refreshedFees.data.examples.find((example) => example.kind === 'REQUEST').body), { currency: 'MGA', amount: 250 });
+  assert.deepEqual(JSON.parse(refreshedFees.data.examples.find((example) => example.kind === 'RESPONSE_SUCCESS').body), { id: 'fee_01' });
   const dash = await api('GET', '/dashboard', { token: ctx.admin });
   const kinds = dash.data.alerts.filter((a) => a.projectId === ctx.project.id).map((a) => a.kind);
   assert.ok(kinds.includes('undocumented'));

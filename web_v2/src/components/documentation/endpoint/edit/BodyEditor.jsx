@@ -135,7 +135,7 @@ export default function BodyEditor({ draft, onChange, issues, showIssues, format
               <CodeBlock code={preview} />
             ) : (
               <p className="border border-dashed border-[var(--border-strong)] py-6 text-center text-sm text-[var(--text-muted)]">
-                Ajoutez un paramètre pour générer un exemple.
+                Ajoutez des valeurs d’exemple pour afficher le corps de la requête.
               </p>
             )}
             {format === 'form-data' && (

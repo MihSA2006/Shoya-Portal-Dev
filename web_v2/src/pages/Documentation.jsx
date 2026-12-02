@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CARD_TONES, RECENTLY_UPDATED, RECENTLY_VIEWED } from '../constants/documentation';
+import { CARD_TONES } from '../constants/documentation';
 import { useProjects } from '../context/ProjectsContext';
 import { useEndpoints } from '../context/endpointsContext';
 import { summarize } from '../utils/documentation';
@@ -15,8 +15,9 @@ import useInitialSkeleton from '../hooks/useInitialSkeleton';
 const Documentation = () => {
   const loading = useInitialSkeleton();
   const { projects } = useProjects();
-  const { getCategories, loading: endpointsLoading } = useEndpoints();
+  const { getCategories, endpointsList, loading: endpointsLoading } = useEndpoints();
   const [query, setQuery] = useState('');
+  const [now] = useState(Date.now);
   const q = query.trim().toLowerCase();
 
   const projectsWithDocStats = useMemo(
@@ -28,7 +29,7 @@ const Documentation = () => {
         docs: {
           ...project.docs,
           endpoints: useLiveStats ? endpoints.total : project.docs.endpoints,
-          coverage: useLiveStats ? endpoints.coverage ?? 0 : project.docs.coverage,
+          coverage: useLiveStats ? endpoints.coverage : project.docs.coverage,
         },
       };
     }),
@@ -39,6 +40,20 @@ const Documentation = () => {
   const entries = useMemo(
     () => projectsWithDocStats.map((project, i) => ({ project, tone: CARD_TONES[i % CARD_TONES.length] })),
     [projectsWithDocStats]
+  );
+  const recentlyUpdated = useMemo(
+    () => endpointsList
+      .filter((endpoint) => endpoint.updatedAt && endpoint.projectId != null)
+      .map((endpoint) => ({
+        id: endpoint.id,
+        method: endpoint.method,
+        path: endpoint.path,
+        projectId: endpoint.projectId,
+        minutes: Math.max(0, Math.floor((now - new Date(endpoint.updatedAt).getTime()) / 60000)),
+      }))
+      .filter((endpoint) => Number.isFinite(endpoint.minutes))
+      .sort((a, b) => a.minutes - b.minutes),
+    [endpointsList, now]
   );
 
   const visibleProjects = entries.filter(({ project: p }) =>
@@ -75,8 +90,8 @@ const Documentation = () => {
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <RecentlyUpdated rows={resolve(RECENTLY_UPDATED)} />
-        <RecentlyViewed rows={resolve(RECENTLY_VIEWED)} />
+        <RecentlyUpdated rows={resolve(recentlyUpdated)} />
+        <RecentlyViewed rows={[]} />
       </div>
     </div>
   );

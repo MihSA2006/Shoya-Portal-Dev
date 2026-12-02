@@ -1,8 +1,4 @@
-import { ENDPOINTS_BY_PROJECT } from '../constants/endpoints';
 import { getEndpointSlug } from './documentation';
-
-/** Catégories d'endpoints d'un projet ([] si aucune). */
-export const getCategories = (projectId) => ENDPOINTS_BY_PROJECT[projectId] ?? [];
 
 /** Retrouve un endpoint (et sa catégorie) par son slug dans la liste des catégories. */
 export const findEndpointBySlug = (categories, endpointSlug) => {
@@ -20,11 +16,16 @@ export const summarizeEndpoints = (categories) => {
   );
   const complete = withCompleteness.filter((endpoint) => Number(endpoint.completeness) >= 100).length;
   const inReview = endpoints.filter((endpoint) => endpoint.reviewState === 'IN_REVIEW').length;
+  const incomplete = withCompleteness.filter(
+    (endpoint) => Number(endpoint.completeness) < 100 && endpoint.reviewState !== 'IN_REVIEW'
+  ).length;
 
   return {
     total: endpoints.length,
     complete,
     inReview,
+    incomplete,
+    unknown: Math.max(0, endpoints.length - complete - inReview - incomplete),
     coverage: withCompleteness.length
       ? Math.round(withCompleteness.reduce((sum, endpoint) => sum + Number(endpoint.completeness), 0) / withCompleteness.length)
       : null,

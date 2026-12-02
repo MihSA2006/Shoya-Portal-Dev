@@ -1,12 +1,15 @@
-import { EMPTY_OVERVIEW, OVERVIEW_BY_PROJECT } from '../constants/overview';
+import { EMPTY_OVERVIEW } from '../constants/overview';
 import { currentVersion } from './documentation';
 
-export const getOverview = (projectId) => OVERVIEW_BY_PROJECT[projectId] ?? EMPTY_OVERVIEW;
+export const getOverview = () => EMPTY_OVERVIEW;
 
 /** URL de base d'un environnement : "<url>/<version>" ('' si l'URL n'est pas renseignée). */
 export const getBaseUrl = (project, env) => {
   const url = project.environments[env];
-  return url ? `${url.replace(/\/+$/, '')}/${currentVersion(project)}` : '';
+  if (!url) return '';
+  const base = url.replace(/\/+$/, '');
+  const version = currentVersion(project);
+  return version ? `${base}/${version}` : base;
 };
 
 export const envHealth = (project, overview, env) =>
@@ -22,50 +25,46 @@ export const overallStatus = (statuses) => {
 
 export const docHealthCounts = (project, overview) => {
   const total = project.docs.endpoints;
-  const complete = Math.round((total * project.docs.coverage) / 100);
+  const pct = project.docs.coverage ?? null;
+  const complete = pct == null ? 0 : Math.round((total * pct) / 100);
   const inReview = Math.min(overview.inReview, Math.max(total - complete, 0));
-  return { total, complete, inReview, incomplete: Math.max(total - complete - inReview, 0), pct: project.docs.coverage };
+  const incomplete = pct == null ? 0 : Math.max(total - complete - inReview, 0);
+  return { total, complete, inReview, incomplete, unknown: Math.max(total - complete - inReview - incomplete, 0), pct };
 };
 
-/** Requête d'exemple : celle des données, sinon le premier endpoint du catalogue. */
+/** Construit une requête de démarrage à partir du premier endpoint disponible dans l'API. */
 export const resolveQuickStart = (overview, categories) => {
   if (overview.quickStart) return overview.quickStart;
-  const first = categories[0]?.endpoints[0];
-  return first ? { method: first.method, path: first.path, body: first.method === 'GET' ? null : '{}' } : null;
+  const first = categories.flatMap((category) => category.endpoints).find((endpoint) => endpoint.raw);
+  if (!first) return null;
+
+  const request = first.raw.examples?.find((example) => example.kind === 'REQUEST');
+  const body = request?.body;
+  return {
+    method: first.method,
+    path: first.path,
+    body: body == null ? null : typeof body === 'string' ? body : JSON.stringify(body, null, 2),
+    headers: (first.raw.params ?? [])
+      .filter((param) => param.location === 'HEADER' && param.defaultValue != null && !/authorization|api.?key/i.test(param.name))
+      .map((param) => ({ name: param.name, value: param.defaultValue })),
+  };
 };
 
 /** Construit l'exemple cURL : lignes de segments [texte, type] (pour la coloration) + texte brut à copier. */
-export const buildCurl = (baseUrl, { method, path, body }) => {
-  const lines = [
-    [['curl', 'cmd'], [` -X ${method} `, 'plain'], [`${baseUrl}${path}`, 'url']],
-    [['  -H ', 'plain'], ['"Authorization: Bearer YOUR_API_KEY"', 'str']],
-  ];
+export const buildCurl = (baseUrl, { method, path, body, headers = [] }) => {
+  const lines = [[['curl', 'cmd'], [` -X ${method} `, 'plain'], [`${baseUrl}${path}`, 'url']]];
+  headers.forEach(({ name, value }) => {
+    lines.push([['  -H ', 'plain'], [JSON.stringify(`${name}: ${value}`), 'str']]);
+  });
   if (body) {
-    lines.push([['  -H ', 'plain'], ['"Content-Type: application/json"', 'str']]);
+    if (!headers.some((header) => header.name.toLowerCase() === 'content-type')) {
+      lines.push([['  -H ', 'plain'], ['"Content-Type: application/json"', 'str']]);
+    }
     lines.push([['  -d ', 'plain'], [`'${body}'`, 'str']]);
   }
   const withContinuation = lines.map((line, i) => (i < lines.length - 1 ? [...line, [' \\', 'plain']] : line));
   const text = withContinuation.map((line) => line.map(([t]) => t).join('')).join('\n');
   return { lines: withContinuation, text };
-};
-
-/** Série de démonstration croissante, déterministe (seed = id du projet). */
-export const buildSeries = (length, peak, seed) =>
-  Array.from({ length }, (_, i) => {
-    const t = i / (length - 1);
-    return Math.round(peak * (0.3 + 0.7 * t) * (1 + 0.1 * Math.sin(i * 1.9 + seed)));
-  });
-
-const niceStep = (raw) => {
-  const m = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / m;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * m;
-};
-
-/** 4 graduations (0 à max arrondi). */
-export const getTicks = (max) => {
-  const step = niceStep(Math.max(max, 1) / 3);
-  return [0, 1, 2, 3].map((i) => i * step);
 };
 
 export const formatCompact = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(v));

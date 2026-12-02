@@ -12,7 +12,7 @@ export default function AuthEditor({ draft, onChange }) {
           <Dropdown
             value={draft.auth}
             onChange={(auth) => onChange({ auth })}
-            options={withCurrent(AUTH_OPTIONS, draft.auth)}
+            options={[{ value: '', label: 'Non renseignée' }, ...withCurrent(AUTH_OPTIONS, draft.auth)]}
             ariaLabel="Type d'authentification"
           />
         </EditField>

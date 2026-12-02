@@ -17,7 +17,7 @@ const EndpointCardGrid = ({ rows }) => (
           </div>
           <p className="mt-2 text-sm text-[var(--text-muted)]">{r.description}</p>
           <p data-tone={r.tone} className="mt-3 flex items-center gap-2 text-xs text-[var(--text-soft)]">
-            <DocProjectIcon project={r.project} /> {r.project.name} · {r.section} · {r.version}
+            <DocProjectIcon project={r.project} /> {r.project.name} · {r.section} · {r.version || 'Version non renseignée'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusPill {...LIFECYCLE[r.lifecycle]} />

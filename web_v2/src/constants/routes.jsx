@@ -41,7 +41,7 @@ export const PAGES = [
   { path: '/documentation', name: 'Documentation', title: `Documentation | ${SUFFIX}`, icon: FileText, element: <Documentation />, submenu: 'projects' },
   { path: '/activity-entry', name: 'Saisie', title: `Saisie | ${SUFFIX}`, icon: PenLine, element: <ActivityEntry /> },
   { path: '/guides', name: 'Guides', title: `Guides | ${SUFFIX}`, icon: BookOpen, element: <GuideCreate /> },
-  { path: '/tasks', name: 'Tâches', title: `Tâches | ${SUFFIX}`, icon: CheckSquare, element: <Tasks />, badge: 3 },
+  { path: '/tasks', name: 'Tâches', title: `Tâches | ${SUFFIX}`, icon: CheckSquare, element: <Tasks /> },
   { path: '/absences', name: 'Absences', title: `Absences | ${SUFFIX}`, icon: CalendarOff, element: <Absences /> },
   {
     path: '/administration',
@@ -55,7 +55,7 @@ export const PAGES = [
       { path: '/administration/role-permission-management', name: "Gestion des rôles et autorisations", title: `Rôles & autorisations | ${SUFFIX}`, element: <Permissions /> },
     ],
   },
-  { path: '/settings', name: 'Paramètres', title: `Paramètres | ${SUFFIX}`, icon: Settings, element: <SettingsPage /> },
+  { path: '/settings', name: 'Paramètres', title: `Paramètres | ${SUFFIX}`, icon: Settings, element: <SettingsPage />, disabled: true },
 ];
 
 /** Routes absentes du menu (pages dynamiques). */

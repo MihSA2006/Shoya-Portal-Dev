@@ -1,7 +1,7 @@
 import { FileCheck2, X, Info } from 'lucide-react';
 import PermissionSwitch from './PermissionSwitch';
 import RiskBadge from './RiskBadge';
-import { formatDateTime, CREATED_AT } from '../../utils/permissions';
+import { formatDateTime } from '../../utils/permissions';
 
 export default function PermissionDetailPanel({ permission, roles, matrix, meta, onToggle, onClose }) {
   const modified = meta[permission.code];
@@ -30,8 +30,6 @@ export default function PermissionDetailPanel({ permission, roles, matrix, meta,
           <dd className="text-[var(--text-soft)]">{permission.moduleLabel}</dd>
           <dt className="text-[var(--text-muted)]">Ressource :</dt>
           <dd className="text-[var(--text-soft)]">{permission.resource}</dd>
-          <dt className="text-[var(--text-muted)]">Créée le :</dt>
-          <dd className="text-[var(--text-soft)]">{formatDateTime(CREATED_AT)}</dd>
           <dt className="text-[var(--text-muted)]">Dernière modification :</dt>
           <dd className="text-[var(--text-soft)]">
             {modified ? `${modified.modifiedBy} · ${formatDateTime(modified.modifiedAt)}` : '—'}

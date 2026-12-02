@@ -86,9 +86,27 @@ function fromSchema(doc: any, schema: Schema | undefined, location: ParamLocatio
 function exampleOf(doc: any, media: any): unknown {
   if (!media) return undefined;
   if (media.example !== undefined) return media.example;
-  if (media.examples) return (Object.values(media.examples)[0] as any)?.value;
-  const s = resolve(doc, media.schema);
-  return s?.example;
+  const mediaExample = Object.values(media.examples ?? {})
+    .map((item: any) => item?.value)
+    .find((value) => value !== undefined);
+  if (mediaExample !== undefined) return mediaExample;
+  return exampleFromSchema(doc, media.schema);
+}
+
+function exampleFromSchema(doc: any, schema: Schema | undefined, depth = 0): unknown {
+  if (!schema || depth > 5) return undefined;
+  const s = resolve(doc, schema);
+  if (s?.example !== undefined) return s.example;
+  if (s?.default !== undefined) return s.default;
+  if (Array.isArray(s?.examples) && s.examples.length > 0) return s.examples[0];
+  if (!s?.properties) return undefined;
+
+  const example = Object.fromEntries(
+    Object.entries(s.properties as Record<string, Schema>)
+      .map(([name, property]) => [name, exampleFromSchema(doc, property, depth + 1)])
+      .filter(([, value]) => value !== undefined),
+  );
+  return Object.keys(example).length > 0 ? example : undefined;
 }
 
 /** Les chemins Swagger utilisent {id} ; on garde ce format dans le portail. */

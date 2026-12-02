@@ -64,7 +64,7 @@ const NewGuideForm = ({ projects, guides, onCreate }) => {
                 id="guide-title"
                 value={title}
                 onChange={(e) => { setTitle(e.target.value); setError(''); }}
-                placeholder="Démarrer avec NovaPay"
+                placeholder="Titre du guide"
                 maxLength={80}
                 autoComplete="off"
                 disabled={submitting}

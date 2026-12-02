@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { absencesApi } from '../api/absences.api';
 import { usersApi } from '../api/users.api';
-import { EMPLOYEES, INITIAL_ABSENCES } from '../constants/absences';
 
 /**
  * Normalise une absence issue de l'API pour les composants React.
@@ -12,7 +11,7 @@ export const normalizeAbsence = (a) => ({
   employeeId: a.userId,
   employee: a.user ? { id: a.userId, label: a.user.name, role: 'Membre' } : null,
   employeeName: a.user?.name ?? '',
-  type: (a.type || 'conge').toLowerCase(),
+  type: (a.type || '').toLowerCase(),
   typeLabel: a.typeLabel ?? a.type,
   startDate: a.startDate,
   endDate: a.endDate,
@@ -39,7 +38,7 @@ export const normalizeAbsence = (a) => ({
 
 const useAbsences = () => {
   const [absences, setAbsences] = useState([]);
-  const [employees, setEmployees] = useState(EMPLOYEES);
+  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -55,24 +54,29 @@ const useAbsences = () => {
         usersApi.list(),
       ]);
 
+      const failures = [];
       if (absencesRes.status === 'fulfilled' && Array.isArray(absencesRes.value)) {
         setAbsences(absencesRes.value.map(normalizeAbsence));
       } else {
-        // Fallback démo si l'API n'a rien renvoyé ou est hors ligne
-        setAbsences(INITIAL_ABSENCES);
+        setAbsences([]);
+        failures.push(absencesRes.status === 'rejected' ? absencesRes.reason : new Error('Réponse des absences invalide.'));
       }
 
-      if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value) && usersRes.value.length > 0) {
+      if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value)) {
         const mappedUsers = usersRes.value.map((u) => ({
           id: u.id,
           label: u.name,
           role: u.role || 'Membre',
         }));
         setEmployees(mappedUsers);
+      } else {
+        setEmployees([]);
+        failures.push(usersRes.status === 'rejected' ? usersRes.reason : new Error('Réponse des utilisateurs invalide.'));
       }
+      if (failures.length) setError(failures.map((failure) => failure?.message || 'Erreur de chargement').join(' '));
     } catch (err) {
       setError(err?.message ?? 'Erreur lors du chargement des absences');
-      setAbsences(INITIAL_ABSENCES);
+      setAbsences([]);
     } finally {
       setLoading(false);
     }
@@ -117,16 +121,8 @@ const useAbsences = () => {
       setAbsences((prev) => [...prev, normalized]);
       return normalized;
     } catch (err) {
-      // Si l'appel API échoue en mode offline/démo
-      console.warn('Création API échouée, fallback local:', err);
-      const mockCreated = {
-        ...values,
-        id: `ABS-${Date.now()}`,
-        status: 'pending',
-        submittedAt: new Date().toISOString().slice(0, 10),
-      };
-      setAbsences((prev) => [...prev, mockCreated]);
-      return mockCreated;
+      console.error('Échec de la création de l’absence via l’API.', err);
+      throw err;
     }
   }, []);
 
@@ -163,10 +159,8 @@ const useAbsences = () => {
       setAbsences((prev) => prev.map((a) => (String(a.id) === String(id) ? normalized : a)));
       return normalized;
     } catch (err) {
-      console.warn('Mise à jour API échouée, fallback local:', err);
-      setAbsences((prev) =>
-        prev.map((a) => (String(a.id) === String(id) ? { ...a, ...values } : a))
-      );
+      console.error('Échec de la mise à jour de l’absence via l’API.', err);
+      throw err;
     }
   }, []);
 
@@ -179,14 +173,8 @@ const useAbsences = () => {
       setAbsences((prev) => prev.map((a) => (String(a.id) === String(id) ? normalized : a)));
       return normalized;
     } catch (err) {
-      console.warn('Décision API échouée, fallback local:', err);
-      setAbsences((prev) =>
-        prev.map((a) =>
-          String(a.id) === String(id)
-            ? { ...a, status, decidedAt: new Date().toISOString().slice(0, 10), decisionNote: note }
-            : a
-        )
-      );
+      console.error('Échec de la décision d’absence via l’API.', err);
+      throw err;
     }
   }, []);
 
@@ -196,8 +184,8 @@ const useAbsences = () => {
       await absencesApi.delete(id);
       setAbsences((prev) => prev.filter((a) => String(a.id) !== String(id)));
     } catch (err) {
-      console.warn('Suppression API échouée, fallback local:', err);
-      setAbsences((prev) => prev.filter((a) => String(a.id) !== String(id)));
+      console.error('Échec de la suppression de l’absence via l’API.', err);
+      throw err;
     }
   }, []);
 

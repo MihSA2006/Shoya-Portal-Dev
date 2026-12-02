@@ -1,6 +1,6 @@
-export const isConnected = (project) => Boolean(project.repo && project.github.token);
+export const isConnected = (project) => Boolean(project.repo || project.githubRepo);
 
-export const currentVersion = (project) => project.docs.versions.at(-1);
+export const currentVersion = (project) => project.apiVersion || project.docs.versions.at(-1) || '';
 
 export const slugify = (value = '') =>
   value
@@ -31,15 +31,16 @@ export const getEndpointSlug = (endpoint) =>
 export const summarize = (projects) => {
   const connected = projects.filter(isConnected);
   const versions = new Set(projects.flatMap((p) => p.docs.versions));
-  const covered = projects.filter((p) => p.docs.endpoints > 0);
+  const covered = projects.filter((p) => p.docs.coverage != null);
+  const syncs = connected.map((p) => p.docs.syncMinutes).filter(Number.isFinite);
   return {
     projects: projects.length,
     endpoints: projects.reduce((sum, p) => sum + p.docs.endpoints, 0),
     versions: versions.size,
     coverage: covered.length
       ? Math.round(covered.reduce((sum, p) => sum + p.docs.coverage, 0) / covered.length)
-      : 0,
+      : null,
     online: connected.length > 0,
-    lastSync: connected.length ? Math.min(...connected.map((p) => p.docs.syncMinutes ?? Infinity)) : null,
+    lastSync: syncs.length ? Math.min(...syncs) : null,
   };
 };

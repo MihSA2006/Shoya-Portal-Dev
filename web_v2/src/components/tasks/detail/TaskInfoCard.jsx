@@ -1,7 +1,5 @@
 import { Calendar, FileText, GitBranch, GitPullRequest, Link2, RefreshCw, User, UserPlus } from 'lucide-react';
 import {
-  ASSIGNEES as DEFAULT_ASSIGNEES,
-  CYCLES as DEFAULT_CYCLES,
   DESCRIPTION_MAX_LENGTH,
 } from '../../../constants/tasks';
 import { cycleProgress, formatDateTime, getInitials, timeAgo } from '../../../utils/tasks';
@@ -20,7 +18,7 @@ const Meta = ({ icon: Icon, label, children }) => (
   </div>
 );
 
-const Person = ({ user }) =>
+const Person = ({ user, emptyLabel = 'Non renseigné' }) =>
   user ? (
     <div className="flex items-center gap-2.5">
       <span className="grid h-9 w-9 shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--accent-tint)] text-xs font-semibold">
@@ -28,11 +26,11 @@ const Person = ({ user }) =>
       </span>
       <div className="min-w-0 leading-tight">
         <p className="truncate text-sm font-medium">{user.name || user.label}</p>
-        <p className="truncate text-xs text-[var(--text-muted)]">{user.role || 'Développeur'}</p>
+        <p className="truncate text-xs text-[var(--text-muted)]">{user.role || 'Rôle non renseigné'}</p>
       </div>
     </div>
   ) : (
-    <p className="text-sm text-[var(--text-muted)]">Non assigné</p>
+    <p className="text-sm text-[var(--text-muted)]">{emptyLabel}</p>
   );
 
 const TaskInfoCard = ({
@@ -49,15 +47,8 @@ const TaskInfoCard = ({
 }) => {
   const progress = cycleProgress(cycle);
 
-  const userOptions = users.length > 0
-    ? [{ id: 'unassigned', label: 'Non assigné' }, ...users.map((u) => ({ id: u.id, label: u.name || u.label }))]
-    : DEFAULT_ASSIGNEES;
-
-  const cycleOptions = cycles.length > 0
-    ? [{ id: 'nocycle', label: 'Hors cycle' }, ...cycles.map((c) => ({ id: c.id, label: c.label || `Cycle ${c.number}` }))]
-    : DEFAULT_CYCLES;
-
-  const expectedBranch = task.branch || `${(task.code || task.key || '').toLowerCase()}-description`;
+  const userOptions = [{ id: 'unassigned', label: 'Non assigné' }, ...users.map((u) => ({ id: u.id, label: u.name || u.label }))];
+  const cycleOptions = [{ id: 'nocycle', label: 'Hors cycle' }, ...cycles.map((c) => ({ id: c.id, label: c.label || (c.number != null ? `Cycle ${c.number}` : String(c.id)) }))];
 
   return (
     <DetailCard
@@ -130,12 +121,12 @@ const TaskInfoCard = ({
                 options={userOptions}
               />
             ) : (
-              <Person user={assignee} />
+              <Person user={assignee} emptyLabel="Non assigné" />
             )}
           </Meta>
 
           <Meta icon={UserPlus} label="Créé par">
-            <Person user={createdBy || { name: 'Portail Dev Shoya', role: 'Système' }} />
+            <Person user={createdBy} />
           </Meta>
 
           <Meta icon={Calendar} label="Date de création">
@@ -153,7 +144,7 @@ const TaskInfoCard = ({
                 options={cycleOptions}
               />
             ) : (
-              <p className="text-sm">{cycle ? `${cycle.label || `Cycle ${cycle.number}`} — ${cycle.duration || '6 semaines'}` : 'Hors cycle'}</p>
+              <p className="text-sm">{cycle ? [cycle.label || (cycle.number != null ? `Cycle ${cycle.number}` : ''), cycle.duration].filter(Boolean).join(' — ') : 'Hors cycle'}</p>
             )}
             {cycle && (
               <div className="mt-2 flex items-center gap-2" data-tone="accent">
@@ -173,7 +164,7 @@ const TaskInfoCard = ({
           </Meta>
 
           <Meta icon={GitBranch} label="Branche GitHub">
-            <p className="font-mono text-xs text-[var(--accent)] break-all">{expectedBranch}</p>
+            <p className="font-mono text-xs text-[var(--accent)] break-all">{task.branch || 'Non renseignée'}</p>
           </Meta>
 
           {task.prNumber && (

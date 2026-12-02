@@ -7,6 +7,7 @@ import { ALERT_SEVERITY } from '../../constants/dashboard';
 
 export default function OpenAlertsCard({ alerts, scope }) {
   const [severity, setSeverity] = useState('');
+  const recentAlerts = [...alerts].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
 
   // Le badge compte les alertes à traiter (élevées et moyennes)
   const actionable = alerts.filter((a) => a.severity === 'high' || a.severity === 'medium').length;
@@ -17,7 +18,7 @@ export default function OpenAlertsCard({ alerts, scope }) {
     ...present.map((k) => ({ value: k, label: ALERT_SEVERITY[k].label, count: alerts.filter((a) => a.severity === k).length })),
   ];
   const effective = present.includes(severity) ? severity : '';
-  const visible = effective ? alerts.filter((a) => a.severity === effective) : alerts;
+  const visible = (effective ? recentAlerts.filter((a) => a.severity === effective) : recentAlerts).slice(0, 2);
 
   return (
     <DashCard
@@ -25,6 +26,7 @@ export default function OpenAlertsCard({ alerts, scope }) {
       icon={Bell}
       scope={scope}
       badge={<span data-tone="accent" className="tone-badge px-2 py-0.5 text-xs font-semibold">{actionable}</span>}
+      aside={<button type="button" disabled className="cursor-default text-xs text-[var(--accent)] opacity-70" aria-disabled="true">Tout voir</button>}
     >
       {alerts.length > 1 && (
         <div className="mb-3">

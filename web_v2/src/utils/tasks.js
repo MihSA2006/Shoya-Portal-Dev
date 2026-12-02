@@ -43,7 +43,7 @@ export const groupByStatus = (tasks, statuses) =>
     ])
   );
 
-// NOVA-12, NOVA-13… : prochain numéro libre pour la clé du projet.
+// Construit la prochaine clé de tâche à partir du préfixe et des tâches réelles du projet.
 export const nextTaskKey = (tasks, project) => {
   const max = tasks
     .filter((t) => String(t.projectId) === String(project.id))

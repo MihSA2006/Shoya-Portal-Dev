@@ -1,8 +1,5 @@
 import { Box, Calendar, CirclePlus, CircleDot, RotateCcw, User } from 'lucide-react';
 import {
-  ASSIGNEES as DEFAULT_ASSIGNEES,
-  CYCLES as DEFAULT_CYCLES,
-  PROJECTS as DEFAULT_PROJECTS,
   TASK_STATUSES as DEFAULT_STATUSES,
 } from '../../constants/tasks';
 import Dropdown from '../ui/Dropdown';
@@ -36,13 +33,9 @@ const TasksFilters = ({
   cycles = [],
   statuses = [],
 }) => {
-  const projectOptions = projects.length > 0 ? projects : DEFAULT_PROJECTS;
-  const userOptions = users.length > 0
-    ? users.map((u) => ({ id: u.id, label: u.name || u.label }))
-    : DEFAULT_ASSIGNEES;
-  const cycleOptions = cycles.length > 0
-    ? cycles.map((c) => ({ id: c.id, label: c.label || `Cycle ${c.number}` }))
-    : DEFAULT_CYCLES;
+  const projectOptions = projects;
+  const userOptions = users.map((u) => ({ id: u.id, label: u.name || u.label }));
+  const cycleOptions = cycles.map((c) => ({ id: c.id, label: c.label || (c.number != null ? `Cycle ${c.number}` : String(c.id)) }));
   const statusOptions = statuses.length > 0 ? statuses : DEFAULT_STATUSES;
 
   return (

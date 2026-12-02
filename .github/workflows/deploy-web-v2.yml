@@ -1,0 +1,74 @@
+# Déploiement exclusif de web_v2 sur GitHub Pages via GitHub Actions
+# Prérequis sur GitHub :
+#   1. Settings > Pages > Source : "GitHub Actions"
+#   2. (Optionnel) Settings > Secrets and variables > Actions > Variables :
+#      VITE_API_URL = https://votre-api-backend.com/api
+
+name: Déploiement web_v2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web_v2/**'
+      - '.github/workflows/deploy-web-v2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-web-v2
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build web_v2
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web_v2
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web_v2/package-lock.json
+
+      - name: Configurer GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Installer uniquement les dépendances de web_v2
+        run: npm ci
+
+      - name: Compiler web_v2
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || '/api' }}
+        run: npx vite build --base=${{ steps.pages.outputs.base_path || '/' }}
+
+      - name: Support SPA React Router (404.html)
+        run: cp dist/index.html dist/404.html
+
+      - name: Préparer l'artefact GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web_v2/dist
+
+  deploy:
+    name: Déployer web_v2
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Déployer sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

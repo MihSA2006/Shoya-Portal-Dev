@@ -67,20 +67,20 @@ const DocProjectCard = ({ project, tone }) => {
         </div>
 
         <div className="mt-5 flex">
-          <Stat value={docs.versions.join(', ')} label={docs.versions.length > 1 ? 'Versions API' : 'Version API'} />
+          <Stat value={docs.versions.length ? docs.versions.join(', ') : 'Non renseignée'} label={docs.versions.length > 1 ? 'Versions API' : 'Version API'} />
           <Stat value={docs.endpoints} label="Endpoints" />
-          <Stat value={`${docs.coverage}%`} label="Documentation" />
+          <Stat value={docs.coverage == null ? '—' : `${docs.coverage}%`} label="Documentation" />
         </div>
 
         <div className="mt-4 flex items-center gap-3">
-          <div className="doc-progress flex-1" role="progressbar" aria-valuenow={docs.coverage} aria-valuemin={0} aria-valuemax={100} aria-label={`Couverture de ${project.name}`}>
-            <span style={{ width: `${docs.coverage}%` }} />
+          <div className="doc-progress flex-1" role="progressbar" aria-valuenow={docs.coverage ?? 0} aria-valuemin={0} aria-valuemax={100} aria-label={`Couverture de ${project.name}`}>
+            <span style={{ width: `${docs.coverage ?? 0}%` }} />
           </div>
-          <span className="text-xs font-medium text-[var(--tone)]">{docs.coverage}%</span>
+          <span className="text-xs font-medium text-[var(--tone)]">{docs.coverage == null ? 'Non mesurée' : `${docs.coverage}%`}</span>
         </div>
 
         <dl className="mt-5 grid grid-cols-[auto_auto_1fr] gap-x-6 text-xs text-[var(--text-muted)]">
-          <div><dt>Version actuelle</dt><dd className="mt-1.5"><Chip>{currentVersion(project)}</Chip></dd></div>
+          <div><dt>Version actuelle</dt><dd className="mt-1.5"><Chip>{currentVersion(project) || 'Non renseignée'}</Chip></dd></div>
           <div><dt>Dernière synchro</dt><dd className="mt-1.5 text-sm text-[var(--text)]">{formatAgo(docs.syncMinutes)}</dd></div>
           <div><dt>Environnements</dt><dd className="mt-1.5 flex flex-wrap gap-1.5">{envs.map((k) => <Chip key={k}>{ENV_LABELS[k]}</Chip>)}</dd></div>
         </dl>

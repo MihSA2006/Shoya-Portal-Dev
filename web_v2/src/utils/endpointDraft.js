@@ -1,4 +1,3 @@
-import { sampleFor } from './bodyExamples';
 import { STATUS_META } from '../constants/endpointEdit';
 
 let counter = 0;
@@ -43,7 +42,7 @@ export function parseExample(type, text) {
   }
 }
 
-/** Exemple de corps généré à partir des champs (champs requis toujours présents). */
+/** Exemple de corps composé uniquement des valeurs explicitement fournies. */
 export function buildBodyExample(fields) {
   const example = {};
   fields.forEach((f) => {
@@ -51,9 +50,8 @@ export function buildBodyExample(fields) {
     if (!name) return;
     const parsed = parseExample(f.type, f.example);
     if (parsed.ok && parsed.value !== undefined) example[name] = parsed.value;
-    else if (f.required) example[name] = sampleFor(f.type);
   });
-  return example;
+  return Object.keys(example).length ? example : null;
 }
 
 /* ───────── Fusion des modifications enregistrées ───────── */
@@ -82,10 +80,10 @@ export function toDraft(endpoint, details) {
     name: endpoint.name ?? '',
     method: endpoint.method ?? 'GET',
     path: endpoint.path ?? '',
-    status: STATUS_META[endpoint.status] ? endpoint.status : 'active',
-    version: endpoint.version ?? 'v1',
+    status: STATUS_META[endpoint.status] ? endpoint.status : 'draft',
+    version: endpoint.version ?? '',
     description: details.description ?? '',
-    auth: details.auth ?? 'Bearer Token',
+    auth: details.auth ?? '',
     permission: details.permission ?? '',
     headers: (details.headers ?? []).map((h) => ({
       id: uid(),
@@ -104,7 +102,7 @@ export function toDraft(endpoint, details) {
       example: stringifyExample(f.example !== undefined ? f.example : body?.example?.[f.name]),
       ...(f.children?.length ? { children: f.children } : {}),
     })),
-    responseStatus: Number(details.response?.status) || 200,
+    responseStatus: details.response?.status ?? '',
     responseExample: details.response?.example ? JSON.stringify(details.response.example, null, 2) : '',
     notes: [...(details.notes ?? [])],
     errorList: (details.errors ?? []).map((e) => ({
@@ -156,7 +154,7 @@ export function fromDraft(draft) {
           ...(h.example ? { example: h.example } : {}),
         })),
       body: draft.hasBody ? { fields, example: buildBodyExample(draft.fields) } : null,
-      response: { status: Number(draft.responseStatus) || 200, example: responseExample },
+      response: { status: draft.responseStatus ? Number(draft.responseStatus) : null, example: responseExample },
       notes: draft.notes.map((n) => n.trim()).filter(Boolean),
       errors: draft.errorList
         .filter((e) => String(e.code).trim() || e.title.trim())

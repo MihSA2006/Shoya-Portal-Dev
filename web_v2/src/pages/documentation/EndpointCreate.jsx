@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Loader2, Plus } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { currentVersion, getEndpointSlug } from '../../utils/documentation';
+import { currentVersion } from '../../utils/documentation';
 import { getBaseUrl } from '../../utils/overview';
-import { endpointPath, slugify } from '../../utils/endpointLinks';
+import { slugify } from '../../utils/endpointLinks';
 import { getEndpointDetails } from '../../utils/endpointDetails';
 import { buildBodyExample, fromDraft, stringifyExample, toDraft, validateDraft } from '../../utils/endpointDraft';
-import { saveEndpointEdit } from '../../utils/endpointEdits';
 import { buildEndpointExamples } from '../../utils/bodyExamples';
 import { useEndpoints } from '../../context/endpointsContext';
 import { useProjects } from '../../context/ProjectsContext';
@@ -18,7 +17,7 @@ import EditCard from '../../components/documentation/endpoint/edit/EditCard';
 import FloatingSaveBar from '../../components/documentation/endpoint/edit/FloatingSaveBar';
 import CodeExamples from '../../components/documentation/endpoint/CodeExamples';
 
-const createDraft = (project, categoryName = 'Nouvelle catégorie') => {
+const createDraft = (project, categoryName = '') => {
   if (!project) return null;
   const category = { id: slugify(categoryName) || 'endpoints', name: categoryName };
   const endpoint = {
@@ -26,7 +25,7 @@ const createDraft = (project, categoryName = 'Nouvelle catégorie') => {
     name: '',
     method: 'GET',
     path: '/',
-    status: 'active',
+    status: 'draft',
     version: currentVersion(project),
     category,
   };
@@ -145,7 +144,7 @@ const EndpointCreate = () => {
   const initialCategoryName = initialCategories[0]?.name ?? '';
 
   const [projectId, setProjectId] = useState(String(initialProject?.id ?? ''));
-  const [draft, setDraft] = useState(() => createDraft(initialProject, initialCategoryName || 'Nouvelle catégorie'));
+  const [draft, setDraft] = useState(() => createDraft(initialProject, initialCategoryName));
   const [section, setSection] = useState(initialCategoryName);
   const [taskId, setTaskId] = useState('');
   const [bodyFormat, setBodyFormat] = useState('json');
@@ -233,12 +232,13 @@ const EndpointCreate = () => {
         : [];
 
       const examples = [];
-      if (draft.hasBody && Array.isArray(draft.fields) && draft.fields.length > 0) {
+      const requestExample = draft.hasBody ? buildBodyExample(draft.fields) : null;
+      if (requestExample) {
         examples.push({
           kind: 'REQUEST',
           title: 'Corps de la requête',
           httpStatus: null,
-          body: JSON.stringify(buildBodyExample(draft.fields), null, 2),
+          body: JSON.stringify(requestExample, null, 2),
         });
       }
       if (draft.responseExample?.trim()) {

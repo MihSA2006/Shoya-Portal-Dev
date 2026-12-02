@@ -18,11 +18,12 @@ const RequestBodyCard = ({ body, format = 'json', onFormat }) => (
       <div className="ep-cols">
         {body.fields.length > 0 && <SchemaTree fields={body.fields} />}
         <div>
-          <p className="mb-2 text-sm font-medium text-[var(--text)]">
-            Exemple <span className="font-normal text-[var(--text-muted)]">· {format === 'form-data' ? 'multipart/form-data' : 'application/json'}</span>
-          </p>
           {format === 'form-data' ? (
             <MultipartBodyPreview body={body} />
+          ) : body.example == null ? (
+            <p className="border border-dashed border-[var(--border-strong)] py-8 text-center text-sm text-[var(--text-muted)]">
+              Aucun exemple JSON documenté.
+            </p>
           ) : (
             <CodeBlock code={buildBodyExampleText(format, body)} />
           )}

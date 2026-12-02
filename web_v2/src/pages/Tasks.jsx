@@ -22,6 +22,7 @@ const Tasks = () => {
     cycles,
     currentCycle,
     loading,
+    error,
     addTask,
     move,
     deleteTask,
@@ -113,6 +114,11 @@ const Tasks = () => {
   return (
     <div className="page-content-enter space-y-5">
       <TasksHeader cycle={activeCycle} />
+      {error && (
+        <p role="alert" className="border border-[var(--danger)] px-4 py-3 text-sm text-[var(--danger)]">
+          {error.message}
+        </p>
+      )}
 
       <TasksFilters
         filters={filters}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { INITIAL_PROJECTS, createProject, mapApiProjectToFrontend } from '../constants/projects';
+import { createProject, mapApiProjectToFrontend } from '../constants/projects';
 import projectsApi from '../api/projects.api';
 
 const ProjectsContext = createContext(null);
@@ -16,8 +16,8 @@ export const ProjectsProvider = ({ children }) => {
         setProjects(data.map(mapApiProjectToFrontend));
       }
     } catch (err) {
-      console.warn('Impossible de charger les projets depuis l’API, utilisation du cache initial', err);
-      setProjects((curr) => (curr.length > 0 ? curr : INITIAL_PROJECTS));
+      console.error('Impossible de charger les projets depuis l’API.', err);
+      setProjects([]);
     } finally {
       setLoading(false);
     }

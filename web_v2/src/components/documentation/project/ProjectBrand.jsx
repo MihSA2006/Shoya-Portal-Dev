@@ -10,7 +10,7 @@ const ProjectBrand = ({ project }) => (
       <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-muted)]">{project.tagline || 'Documentation API'}</p>
     </div>
     <span className="shrink-0 self-start border border-[var(--border-strong)] bg-[var(--accent-tint)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
-      {currentVersion(project)}
+      {currentVersion(project) || 'Version non renseignée'}
     </span>
   </div>
 );

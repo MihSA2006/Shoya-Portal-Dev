@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import permissionsApi from '../api/permissions.api';
-import { PERMISSIONS, SYSTEM_ROLES, enrichApiRole } from '../constants/permissions';
+import { PERMISSIONS, enrichApiRole } from '../constants/permissions';
 import { createInitialMatrix, createInitialMeta, matrixFromApiRoles } from '../utils/permissions';
 
 const CURRENT_USER = 'Vous';
@@ -14,8 +14,8 @@ const CURRENT_USER = 'Vous';
  */
 export default function usePermissionMatrix() {
   // ── État serveur (source de vérité) ──────────────────────────────────────
-  const [roles, setRoles] = useState(SYSTEM_ROLES);
-  const [matrix, setMatrix] = useState(createInitialMatrix);
+  const [roles, setRoles] = useState([]);
+  const [matrix, setMatrix] = useState(() => createInitialMatrix([]));
   const [saved, setSaved] = useState(() => ({ matrix: createInitialMatrix(), meta: createInitialMeta() }));
   const [touched, setTouched] = useState({}); // { [code]: horodatage de la dernière modification }
 
@@ -35,7 +35,7 @@ export default function usePermissionMatrix() {
 
     permissionsApi.getRoles()
       .then((apiRoles) => {
-        if (!Array.isArray(apiRoles) || apiRoles.length === 0) return;
+        if (!Array.isArray(apiRoles)) throw new Error('Réponse des rôles invalide.');
 
         // Enrichir les rôles API avec les métadonnées UI (icône, couleur, lettre)
         const enriched = apiRoles.map(enrichApiRole);
@@ -47,9 +47,12 @@ export default function usePermissionMatrix() {
         setSaved({ matrix: apiMatrix, meta: createInitialMeta() });
       })
       .catch((err) => {
-        console.warn('[usePermissionMatrix] Chargement API échoué, données locales utilisées :', err?.message);
+        console.error('[usePermissionMatrix] Chargement API échoué :', err);
         setError(err?.message || 'Erreur de chargement des permissions');
-        // On garde les valeurs locales (fallback statique)
+        setRoles([]);
+        const emptyMatrix = createInitialMatrix([]);
+        setMatrix(emptyMatrix);
+        setSaved({ matrix: emptyMatrix, meta: createInitialMeta() });
       })
       .finally(() => {
         setLoading(false);
@@ -76,7 +79,7 @@ export default function usePermissionMatrix() {
     const out = {};
     PERMISSIONS.forEach((p) => {
       out[p.code] = changed.codes.has(p.code)
-        ? { modifiedAt: touched[p.code] ?? Date.now(), modifiedBy: CURRENT_USER }
+        ? { modifiedAt: touched[p.code], modifiedBy: CURRENT_USER }
         : saved.meta[p.code];
     });
     return out;
@@ -185,8 +188,9 @@ export default function usePermissionMatrix() {
       const without = (m) => {
         const next = {};
         PERMISSIONS.forEach((p) => {
-          const { [id]: _removed, ...rest } = m[p.code] ?? {};
-          next[p.code] = rest;
+          next[p.code] = Object.fromEntries(
+            Object.entries(m[p.code] ?? {}).filter(([roleId]) => roleId !== id)
+          );
         });
         return next;
       };
@@ -209,7 +213,7 @@ export default function usePermissionMatrix() {
 
     permissionsApi.getRoles()
       .then((apiRoles) => {
-        if (!Array.isArray(apiRoles) || apiRoles.length === 0) return;
+        if (!Array.isArray(apiRoles)) throw new Error('Réponse des rôles invalide.');
         const enriched = apiRoles.map(enrichApiRole);
         setRoles(enriched);
         const apiMatrix = matrixFromApiRoles(apiRoles, PERMISSIONS);

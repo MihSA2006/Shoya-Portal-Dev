@@ -1,6 +1,6 @@
-import { ArrowUpRight, Cloud, Code2, GitBranch, Laptop, Server, User } from 'lucide-react';
-import { BRANCHES, ENVIRONMENTS, OWNERS } from '../../../constants/projects.js';
-import { Field, SelectField, TextField } from '../../ui/Field.jsx';
+import { ArrowUpRight, Cloud, Code2, Laptop, Server } from 'lucide-react';
+import { ENVIRONMENTS } from '../../../constants/projects.js';
+import { Field, TextField } from '../../ui/Field.jsx';
 import CopyButton from '../../ui/CopyButton.jsx';
 import GithubIcon from '../../ui/GithubIcon.jsx';
 
@@ -30,8 +30,8 @@ const GeneralTab = ({ draft, onChange }) => (
           )}
         />
       </Field>
-      <Field label="Branche par défaut" htmlFor="p-branch" hint="Champ désactivé (non géré en base de données)">
-        <SelectField id="p-branch" icon={GitBranch} options={BRANCHES} value={draft.branch || 'main'} disabled onChange={(branch) => onChange({ branch })} />
+      <Field label="Branche par défaut" htmlFor="p-branch" hint="La branche n'est pas fournie par l'API du portail.">
+        <TextField id="p-branch" value={draft.branch || 'Non renseignée'} disabled />
       </Field>
     </div>
 
@@ -64,11 +64,11 @@ const GeneralTab = ({ draft, onChange }) => (
     </fieldset>
 
     <div className="grid gap-5 md:grid-cols-2">
-      <Field label="Version actuelle de l'API" htmlFor="p-api" hint="Champ désactivé (non géré en base de données)">
+      <Field label="Version actuelle de l'API" htmlFor="p-api" hint="La version n'est pas fournie par l'API du portail.">
         <TextField id="p-api" icon={Code2} value={draft.apiVersion || ''} disabled onChange={(e) => onChange({ apiVersion: e.target.value.trim() })} />
       </Field>
-      <Field label="Responsable de la documentation" htmlFor="p-owner" hint="Champ désactivé (non géré en base de données)">
-        <SelectField id="p-owner" icon={User} options={OWNERS} value={draft.docOwner || OWNERS[0]} disabled onChange={(docOwner) => onChange({ docOwner })} />
+      <Field label="Responsable de la documentation" htmlFor="p-owner" hint="Le responsable n'est pas fourni par l'API du portail.">
+        <TextField id="p-owner" value={draft.docOwner || 'Non renseigné'} disabled />
       </Field>
     </div>
   </div>

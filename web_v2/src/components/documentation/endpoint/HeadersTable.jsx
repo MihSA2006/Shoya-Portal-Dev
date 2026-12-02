@@ -1,7 +1,10 @@
 import OverviewCard from '../overview/OverviewCard';
 
-const HeadersTable = ({ headers }) => (
-  <OverviewCard title="En-têtes">
+const HeadersTable = ({ headers }) => {
+  if (!headers?.length) return null;
+
+  return (
+    <OverviewCard title="En-têtes">
     <div className="overflow-x-auto border border-[var(--border)]">
       <table className="w-full min-w-[420px] text-left text-sm">
         <thead>
@@ -22,7 +25,8 @@ const HeadersTable = ({ headers }) => (
         </tbody>
       </table>
     </div>
-  </OverviewCard>
-);
+    </OverviewCard>
+  );
+};
 
 export default HeadersTable;

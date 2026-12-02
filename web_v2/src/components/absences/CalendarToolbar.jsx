@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { ABSENCE_TYPES, CALENDAR_VIEWS, EMPLOYEES } from '../../constants/absences';
+import { ABSENCE_TYPES, CALENDAR_VIEWS } from '../../constants/absences';
 import SelectField from '../tasks/detail/SelectField';
 
 const TYPE_OPTIONS = [{ id: 'all', label: 'Tous les types' }, ...ABSENCE_TYPES];
 
-const CalendarToolbar = ({ title, state, employees = EMPLOYEES, onView, onPrev, onNext, onToday, onFilter }) => {
+const CalendarToolbar = ({ title, state, employees = [], onView, onPrev, onNext, onToday, onFilter }) => {
   const employeeOptions = useMemo(() => [{ id: 'all', label: 'Tous les collaborateurs' }, ...employees], [employees]);
 
   return (

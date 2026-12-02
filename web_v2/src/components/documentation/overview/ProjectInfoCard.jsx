@@ -28,7 +28,7 @@ const ProjectInfoCard = ({ project, overview }) => (
     >
       {project.repo || 'Non défini'}
     </Row>
-    <Row icon={GitBranch} label="Branche courante">{project.branch}</Row>
+    <Row icon={GitBranch} label="Branche courante">{project.branch || 'Non renseignée'}</Row>
     <Row icon={Clock} label="Dernier déploiement">
       <span className="flex items-center gap-2">
         {overview.deployMinutes == null ? 'Indisponible' : formatAgo(overview.deployMinutes)}
@@ -46,7 +46,7 @@ const ProjectInfoCard = ({ project, overview }) => (
     >
       {overview.openPRs ?? '—'}
     </Row>
-    <Row icon={Tag} label="Version de l'API">{currentVersion(project)}</Row>
+    <Row icon={Tag} label="Version de l'API">{currentVersion(project) || 'Non renseignée'}</Row>
   </OverviewCard>
 );
 

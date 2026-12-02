@@ -5,7 +5,7 @@ const Cell = ({ label, value }) => (
     <ShieldCheck size={26} className="shrink-0 text-[var(--accent)]" />
     <div className="min-w-0">
       <p className="text-sm text-[var(--text-soft)]">{label}</p>
-      <p className="truncate text-sm font-medium text-[var(--text)]">{value}</p>
+      <p className="truncate text-sm font-medium text-[var(--text)]">{value || 'Non renseignée'}</p>
     </div>
   </div>
 );

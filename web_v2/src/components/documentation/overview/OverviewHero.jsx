@@ -17,7 +17,7 @@ const OverviewHero = ({ project, env, onEnv, baseUrl, deployMinutes }) => {
               <DocProjectIcon project={project} size="lg" />
               <h1 className="font-display text-4xl font-semibold">{project.name}</h1>
               <span className="border border-[var(--border-strong)] bg-[var(--accent-tint)] px-3 py-1 text-sm font-medium text-[var(--accent)]">
-                {currentVersion(project)}
+                {currentVersion(project) || 'Version non renseignée'}
               </span>
             </div>
             <p className="max-w-md text-sm leading-6 text-[var(--text-soft)]">
@@ -32,7 +32,11 @@ const OverviewHero = ({ project, env, onEnv, baseUrl, deployMinutes }) => {
                   <span className="h-2 w-2 rounded-full bg-[var(--tone)]" />
                 </p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  {connected ? `Dernier déploiement : ${formatAgo(deployMinutes).toLowerCase()}` : 'Configurez GitHub dans Administration > Projets.'}
+                  {connected
+                    ? deployMinutes == null
+                      ? 'Informations de déploiement indisponibles.'
+                      : `Dernier déploiement : ${formatAgo(deployMinutes).toLowerCase()}`
+                    : 'Configurez GitHub dans Administration > Projets.'}
                 </p>
               </div>
             </div>

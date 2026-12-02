@@ -1,5 +1,4 @@
 import { CARD_TONES } from '../constants/documentation';
-import { ENDPOINT_META } from '../constants/endpointMeta';
 import { currentVersion } from './documentation';
 import { endpointPath } from './endpointLinks';
 
@@ -27,12 +26,11 @@ export const activeChip = (f) => {
 };
 
 const resolveMeta = (project, endpoint) => ({
-  lifecycle: 'planned',
-  doc: 'incomplete',
-  owner: project.docOwner,
+  lifecycle: 'unknown',
+  doc: 'unknown',
+  owner: '',
   minutes: null,
   version: currentVersion(project),
-  ...ENDPOINT_META[`${project.id}/${endpoint.id}`],
   ...endpoint.meta, // endpoints créés depuis l'interface
 });
 
@@ -82,19 +80,20 @@ export const sortRows = (rows, sort) => {
 
 export const computeStats = (rows) => {
   const complete = rows.filter((r) => r.doc === 'complete').length;
+  const measured = rows.filter((r) => r.doc !== 'unknown');
   return {
     total: rows.length,
     projects: new Set(rows.map((r) => r.project.id)).size,
     production: rows.filter((r) => r.lifecycle === 'production').length,
     complete,
-    coverage: rows.length ? Math.round((complete / rows.length) * 100) : 0,
-    attention: rows.filter((r) => r.doc === 'incomplete' || r.doc === 'review').length,
+    coverage: measured.length ? Math.round((complete / measured.length) * 100) : null,
+    attention: rows.filter((r) => r.doc !== 'complete').length,
   };
 };
 
-export const unique = (rows, pick) => [...new Set(rows.map(pick))].sort();
+export const unique = (rows, pick) => [...new Set(rows.map(pick).filter(Boolean))].sort();
 
-export const ownerName = (handle) => {
+export const ownerName = (handle = '') => {
   const name = handle.replace('@', '');
   return name.charAt(0).toUpperCase() + name.slice(1);
 };

@@ -1,32 +1,21 @@
-import { PERMISSIONS, MODULES, SYSTEM_ROLES } from '../constants/permissions';
+import { PERMISSIONS, MODULES } from '../constants/permissions';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-
-export const CREATED_AT = new Date(2026, 7, 15, 10, 24).getTime();
 
 export const isRestricted = (p) => p.risk === 'high' || p.risk === 'critical';
 export const isGranted = (matrix, code, roleId) => !!matrix[code]?.[roleId];
 
 /** matrix[code][roleId] = true | false (le Super Admin dispose toujours de tout). */
-export function createInitialMatrix(roles = SYSTEM_ROLES) {
+export function createInitialMatrix(roles = []) {
   const matrix = {};
   PERMISSIONS.forEach((p) => {
-    matrix[p.code] = {};
-    roles.forEach((r) => {
-      matrix[p.code][r.id] = r.letter === 'S' || p.grants.includes(r.letter);
-    });
+    matrix[p.code] = Object.fromEntries(roles.map((role) => [role.id, false]));
   });
   return matrix;
 }
 
-export function createInitialMeta() {
-  const meta = {};
-  PERMISSIONS.forEach((p) => {
-    meta[p.code] = { modifiedAt: CREATED_AT, modifiedBy: 'Admin User' };
-  });
-  return meta;
-}
+export const createInitialMeta = () => ({});
 
 /**
  * Construit la matrice depuis les données API.

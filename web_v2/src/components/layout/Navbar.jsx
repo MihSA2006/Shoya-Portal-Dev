@@ -9,16 +9,10 @@ import Popover from '../ui/Popover';
 import useTheme from '../../hooks/useTheme';
 import { useAuth } from '../../context/authContext';
 
-const INITIAL_NOTIFS = [
-  { id: 1, title: "Nouvelle version de l'API", text: 'La v2.8.0 est disponible dans la documentation.', time: 'Il y a 5 min', unread: true },
-  { id: 2, title: 'Tâche assignée', text: "Revue du module d'authentification.", time: 'Il y a 1 h', unread: true },
-  { id: 3, title: 'Absence validée', text: 'Votre demande a été approuvée.', time: 'Hier', unread: false },
-];
-
 const PROFILE_LINKS = [
   { label: 'Mon profil', icon: User, to: '/settings' },
-  { label: 'Paramètres', icon: Settings, to: '/settings' },
-  { label: 'Aide & support', icon: LifeBuoy, to: '/documentation' },
+  { label: 'Paramètres', icon: Settings, disabled: true },
+  { label: 'Aide & support', icon: LifeBuoy, disabled: true },
 ];
 
 export default function Navbar({ onMenuClick }) {
@@ -38,7 +32,7 @@ export default function Navbar({ onMenuClick }) {
       : 'U',
   };
 
-  const [notifs, setNotifs] = useState(INITIAL_NOTIFS);
+  const [notifs, setNotifs] = useState([]);
   const searchRef = useRef(null);
   const unreadCount = notifs.filter((n) => n.unread).length;
 
@@ -139,11 +133,11 @@ export default function Navbar({ onMenuClick }) {
                     </button>
                   </li>
                 ))}
+                {notifs.length === 0 && (
+                  <li className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">Aucune notification disponible.</li>
+                )}
               </ul>
 
-              <div className="border-t border-[var(--border)] px-4 py-2.5 text-center">
-                <Link to="/" className="text-xs text-[var(--accent)] hover:underline">Voir toutes les notifications</Link>
-              </div>
             </div>
           )}
         </Popover>
@@ -183,15 +177,21 @@ export default function Navbar({ onMenuClick }) {
                 <p className="text-xs text-[var(--text-muted)]">{currentUser.role}</p>
               </div>
               <ul className="py-1">
-                {PROFILE_LINKS.map(({ label, icon: Icon, to }) => (
+                {PROFILE_LINKS.map(({ label, icon: Icon, to, disabled }) => (
                   <li key={label}>
-                    <Link
-                      to={to}
-                      onClick={close}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-[var(--text-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--accent)] transition-colors"
-                    >
-                      <Icon size={17} strokeWidth={1.75} /> {label}
-                    </Link>
+                    {disabled ? (
+                      <span aria-disabled="true" className="flex cursor-default items-center gap-3 px-4 py-2.5 text-sm text-[var(--text-muted)]">
+                        <Icon size={17} strokeWidth={1.75} /> {label}
+                      </span>
+                    ) : (
+                      <Link
+                        to={to}
+                        onClick={close}
+                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-[var(--text-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--accent)] transition-colors"
+                      >
+                        <Icon size={17} strokeWidth={1.75} /> {label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

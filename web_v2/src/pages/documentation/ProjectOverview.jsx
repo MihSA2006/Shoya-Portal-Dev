@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ENVIRONMENTS } from '../../constants/projects';
 import { EMPTY_OVERVIEW } from '../../constants/overview';
 import activityApi from '../../api/activity.api';
-import { envHealth, getBaseUrl, getOverview, overallStatus, resolveQuickStart } from '../../utils/overview';
+import { envHealth, getBaseUrl, overallStatus, resolveQuickStart } from '../../utils/overview';
 import { summarizeEndpoints } from '../../utils/endpoints';
 import ApiHealthCard from '../../components/documentation/overview/ApiHealthCard';
 import DocHealthCard from '../../components/documentation/overview/DocHealthCard';
@@ -18,15 +18,12 @@ import useInitialSkeleton from '../../hooks/useInitialSkeleton';
 /** Vue d'ensemble : même page pour tous les projets. Utiliser key={project.id} pour réinitialiser l'état. */
 const ProjectOverview = ({ project, categories }) => {
   const loading = useInitialSkeleton();
-  const overview = project.createdAt ? EMPTY_OVERVIEW : getOverview(project.id);
+  const overview = EMPTY_OVERVIEW;
   const endpointSummary = summarizeEndpoints(categories);
-  const docStats = project.createdAt
-    ? {
-        ...endpointSummary,
-        coverage: endpointSummary.coverage ?? 0,
-        incomplete: Math.max(endpointSummary.total - endpointSummary.complete - endpointSummary.inReview, 0),
-      }
-    : null;
+  const docStats = {
+    ...endpointSummary,
+    incomplete: endpointSummary.incomplete,
+  };
 
   // Environnement affiché : staging par défaut, sinon le premier dont l'URL est renseignée.
   const [env, setEnv] = useState(() => ['staging', 'production', 'local'].find((k) => project.environments[k]) ?? 'staging');
@@ -35,9 +32,23 @@ const ProjectOverview = ({ project, categories }) => {
   useEffect(() => {
     let active = true;
 
-    activityApi.list({ projectId: project.id, limit: 8 })
+    const loadAllChanges = async () => {
+      const rows = [];
+      let before;
+      while (true) {
+        const page = await activityApi.list({ projectId: project.id, limit: 200, before });
+        if (!Array.isArray(page)) throw new Error('Format de réponse des activités invalide.');
+        rows.push(...page);
+        if (page.length < 200) break;
+        const nextBefore = page[page.length - 1]?.id;
+        if (nextBefore == null || String(nextBefore) === String(before)) break;
+        before = nextBefore;
+      }
+      return rows;
+    };
+
+    loadAllChanges()
       .then((rows) => {
-        if (!Array.isArray(rows)) throw new Error('Format de réponse des activités invalide.');
         const changes = rows.map((row) => {
           const createdAt = new Date(row.createdAt).getTime();
           return {
@@ -82,7 +93,7 @@ const ProjectOverview = ({ project, categories }) => {
           <div className="grid gap-5 xl:grid-cols-2">
             <DocHealthCard project={project} overview={overview} stats={docStats} />
             <LatestChangesCard
-              changes={activity.changes.length ? activity.changes : overview.changes}
+              changes={activity.changes}
               loading={activity.loading}
               error={activity.error}
             />

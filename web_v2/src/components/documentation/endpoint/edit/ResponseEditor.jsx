@@ -24,7 +24,7 @@ export default function ResponseEditor({ draft, onChange, issues, showIssues }) 
           <Dropdown
             value={draft.responseStatus}
             onChange={(responseStatus) => onChange({ responseStatus })}
-            options={withCurrent(RESPONSE_STATUS_OPTIONS, draft.responseStatus)}
+            options={[{ value: '', label: 'Non renseigné' }, ...withCurrent(RESPONSE_STATUS_OPTIONS, draft.responseStatus)]}
             ariaLabel="Code de statut de la réponse"
           />
         </EditField>
@@ -50,7 +50,7 @@ export default function ResponseEditor({ draft, onChange, issues, showIssues }) 
             aria-invalid={!!exampleErr}
             rows={9}
             spellCheck={false}
-            placeholder={'{\n  "id": "pay_123"\n}'}
+            placeholder="Collez un exemple JSON documenté."
             className={`${inputCls(exampleErr, '')} resize-y py-3 font-mono text-[13px] leading-6`}
           />
         </EditField>

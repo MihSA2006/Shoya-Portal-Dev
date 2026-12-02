@@ -78,6 +78,7 @@ export function buildDashboardView(data, projectId = '') {
     title: alert.message,
     subtitle: alert.to,
     time: relativeTime(alert.since),
+    timestamp: alert.since ? new Date(alert.since).getTime() : null,
     to: alert.endpointId ? '/documentation' : alert.taskCode ? '/tasks' : '/administration/alert-thresholds',
     projectId: alert.projectId,
   }));

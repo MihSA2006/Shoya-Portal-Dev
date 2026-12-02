@@ -1,5 +1,4 @@
 import { ClipboardList, Clock, FileText, GitBranch, GitCommitHorizontal, GitPullRequest, Pencil } from 'lucide-react';
-import { ASSIGNEES_BY_ID } from '../../../constants/tasks';
 import { getInitials, timeAgo } from '../../../utils/tasks';
 import DetailCard from './DetailCard';
 
@@ -20,8 +19,7 @@ const TaskTimeline = ({ events }) => (
       <ol>
         {events.map((event, index) => {
           const { icon: Icon, tone } = EVENT_TYPES[event.type] ?? EVENT_TYPES.updated;
-          const author = ASSIGNEES_BY_ID[event.by];
-          const authorLabel = author?.label || author?.name || (typeof event.by === 'string' ? event.by : 'Admin');
+          const authorLabel = typeof event.by === 'string' ? event.by : 'Non renseigné';
           const isLast = index === events.length - 1;
           return (
             <li

@@ -165,6 +165,20 @@ export default function Sidebar({ open, onClose, collapsed, onToggleCollapse }) 
                 }
 
                 /* ───── Simple link ───── */
+                if (item.disabled) {
+                  return (
+                    <div
+                      key={path}
+                      title={collapsed ? name : undefined}
+                      aria-disabled="true"
+                      className={`${rowBase} cursor-default text-[var(--text-muted)]`}
+                    >
+                      <Icon size={19} strokeWidth={1.75} className="shrink-0" />
+                      <span className={`truncate text-left ${hide}`}>{name}</span>
+                    </div>
+                  );
+                }
+
                 return (
                   <div key={path}>
                     <NavLink

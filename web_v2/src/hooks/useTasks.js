@@ -62,7 +62,7 @@ export const normalizeTask = (task, projectsList = [], usersList = [], cyclesLis
         name: projectObj.name || projectObj.label,
         githubRepo: projectObj.githubRepo || listedProject?.githubRepo,
       }
-    : { id: task.projectId, label: `Projet #${task.projectId}`, key: 'PRJ' };
+    : null;
 
   const assigneeObj = task.assignee || usersList.find((u) => String(u.id) === String(task.assigneeId)) || null;
   const assignee = assigneeObj
@@ -74,10 +74,10 @@ export const normalizeTask = (task, projectsList = [], usersList = [], cyclesLis
     ? {
         id: cycleObj.id,
         number: cycleObj.number,
-        label: `Cycle ${cycleObj.number}`,
+        label: cycleObj.label || (cycleObj.number != null ? `Cycle ${cycleObj.number}` : ''),
         startsAt: cycleObj.startDate || cycleObj.startsAt,
         endsAt: cycleObj.endDate || cycleObj.endsAt,
-        duration: '6 semaines',
+        duration: cycleObj.duration ?? null,
         goal: cycleObj.goal,
       }
     : null;
@@ -90,24 +90,23 @@ export const normalizeTask = (task, projectsList = [], usersList = [], cyclesLis
       path: ep.path,
       title: ep.title,
       status: ep.status,
-      docProgress: ep.completeness ?? 0,
-      completeness: ep.completeness ?? 0,
+      docProgress: ep.completeness ?? null,
+      completeness: ep.completeness ?? null,
     };
   });
 
-  const createdAt = task.createdAt ? new Date(task.createdAt).getTime() : Date.now();
+  const createdAt = task.createdAt ? new Date(task.createdAt).getTime() : null;
   const updatedAt = task.updatedAt ? new Date(task.updatedAt).getTime() : createdAt;
   const lastActivityAt = task.lastActivity ? new Date(task.lastActivity).getTime() : updatedAt;
 
-  const repo = project.githubRepo;
-  const branch = task.branch || `${code.toLowerCase()}-dev`;
+  const repo = project?.githubRepo;
   const prEvent = task.events?.find((event) => event.type?.startsWith('pull_request.'));
   const prNumber = task.prNumber || prEvent?.prNumber;
 
   const github = (repo && (task.branch || task.prNumber || task.prUrl || (task.events && task.events.length > 0)))
     ? {
         repo,
-        branch,
+        branch: task.branch ?? null,
         pr: prNumber
           ? {
               number: prNumber,
@@ -115,21 +114,21 @@ export const normalizeTask = (task, projectsList = [], usersList = [], cyclesLis
               state: status === 'DONE' ? 'closed' : status === 'MERGED' ? 'merged' : 'open',
             }
           : null,
-        commits: task.events?.filter((e) => e.type === 'push')?.length || 1,
+        commits: task.events?.filter((e) => e.type === 'push')?.length ?? 0,
         lastActivityAt,
         syncedAt: lastActivityAt,
       }
     : null;
 
   const timeline = [
-    {
+    ...(createdAt != null ? [{
       id: `${code}-created`,
       type: 'created',
       title: 'Tâche créée',
       detail: `${code} — ${task.title}`,
-      by: assignee?.label || 'Système',
+      by: task.creator?.name || task.createdBy || null,
       at: createdAt,
-    },
+    }] : []),
     ...(task.events || []).map((e) => ({
       id: String(e.id || `${e.type}-${e.createdAt}`),
       type: e.type?.includes('push') ? 'commit' : e.type?.includes('pr') || e.type?.includes('pull_request') ? 'pr' : e.type?.includes('branch') ? 'branch' : 'updated',
@@ -189,14 +188,16 @@ const useTasks = () => {
 
   const loadAll = useCallback(async () => {
     try {
-      const [fetchedProjects, fetchedUsers, fetchedCycles, fetchedCurrentCycle, fetchedTasks] =
-        await Promise.allSettled([
+      const results = await Promise.allSettled([
           projectsApi.list(),
           usersApi.list(),
           tasksApi.cycles(),
           tasksApi.currentCycle(),
           tasksApi.list(),
         ]);
+      const [fetchedProjects, fetchedUsers, fetchedCycles, fetchedCurrentCycle, fetchedTasks] = results;
+      const failures = results.filter((result) => result.status === 'rejected');
+      setError(failures.length ? new Error('Certaines données des tâches n’ont pas pu être chargées.') : null);
 
       const prjList = fetchedProjects.status === 'fulfilled' && Array.isArray(fetchedProjects.value) ? fetchedProjects.value : [];
       const usrList = fetchedUsers.status === 'fulfilled' && Array.isArray(fetchedUsers.value) ? fetchedUsers.value : [];

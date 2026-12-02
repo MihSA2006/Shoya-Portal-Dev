@@ -3,6 +3,8 @@ import { Activity, ChevronRight } from 'lucide-react';
 import DashCard from './DashCard';
 
 export default function RecentActivityCard({ items, scope }) {
+  const recentItems = items.slice(0, 5);
+
   return (
     <DashCard
       title="Activité récente"
@@ -14,11 +16,11 @@ export default function RecentActivityCard({ items, scope }) {
         </Link>
       }
     >
-      {items.length === 0 ? (
+      {recentItems.length === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--text-muted)]">Aucune activité récente pour ce projet.</p>
       ) : (
         <ul className="-mx-2 divide-y divide-[var(--border)]">
-          {items.map(({ id, icon: Icon, tone, title, subtitle, time, to }) => (
+          {recentItems.map(({ id, icon: Icon, tone, title, subtitle, time, to }) => (
             <li key={id}>
               <Link
                 to={to}

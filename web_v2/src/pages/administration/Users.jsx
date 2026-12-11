@@ -9,6 +9,7 @@ import UpdateAccountModal from '../../components/users/UpdateAccountModal';
 import TemporaryPasswordModal from '../../components/users/TemporaryPasswordModal';
 import { ROLES, ROLE_OPTIONS } from '../../constants/roles';
 import { AdminUsersSkeleton } from '../../components/ui/LoadingSkeleton';
+import { useRealtimeEvent } from '../../hooks/useRealtime';
 import { usersApi } from '../../api';
 import { useAuth } from '../../context/authContext';
 import { useToast } from '../../context/toastContext';
@@ -85,6 +86,8 @@ const Users = () => {
 
     return () => { active = false; };
   }, [toast]);
+
+  useRealtimeEvent(['user:created', 'user:updated', 'role:updated'], refreshUsers, 200);
 
   const selected = users.find((item) => item.id === selectedId) ?? null;
   const editing = modal?.type === 'edit' ? users.find((item) => item.id === modal.id) : null;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { tasksApi, projectsApi, usersApi } from '../api';
 import { normalizeTaskStatus } from '../constants/tasks';
 import { moveTask } from '../utils/tasks';
+import { useRealtimeEvent } from './useRealtime';
 
 const STORAGE_KEY_STARRED = 'shoya_starred_tasks';
 const STORAGE_KEY_READ = 'shoya_read_tasks';
@@ -241,6 +242,12 @@ const useTasks = () => {
       active = false;
     };
   }, [loadAll]);
+
+  useRealtimeEvent(
+    ['task:created', 'task:updated', 'task:deleted', 'task:commented', 'cycle:created', 'github:event'],
+    loadAll,
+    250,
+  );
 
   // Ajouter une tâche
   const addTask = useCallback(async (data) => {

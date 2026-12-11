@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import endpointsApi from '../api/endpoints.api';
 import { EndpointsContext } from './endpointsContext';
+import { useRealtimeEvent } from '../hooks/useRealtime';
 
 export const mapStatusToLifecycle = (status) => {
   switch (status) {
@@ -152,6 +153,21 @@ export const EndpointsProvider = ({ children }) => {
   useEffect(() => {
     loadEndpoints();
   }, [loadEndpoints]);
+
+  useRealtimeEvent(
+    [
+      'endpoint:created',
+      'endpoint:updated',
+      'endpoint:deleted',
+      'endpoint:lifecycle',
+      'integrations:openapi_imported',
+      'project:created',
+      'project:updated',
+      'project:deleted',
+    ],
+    loadEndpoints,
+    250,
+  );
 
   const getCategories = useCallback((projectId) => catalog[projectId] ?? [], [catalog]);
 

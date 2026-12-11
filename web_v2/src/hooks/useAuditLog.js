@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRealtimeEvent } from './useRealtime';
 import activityApi from '../api/activity.api';
 import usersApi from '../api/users.api';
 import projectsApi from '../api/projects.api';
@@ -104,6 +105,10 @@ const useAuditLog = () => {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useRealtimeEvent('audit:new', () => {
+    load(null, false);
+  }, 200);
 
   const refresh = useCallback(() => {
     setCursor(null);

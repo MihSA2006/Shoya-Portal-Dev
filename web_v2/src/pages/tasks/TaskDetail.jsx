@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useRealtimeEvent } from '../../hooks/useRealtime';
 import GithubSyncCard from '../../components/tasks/detail/GithubSyncCard';
 import GithubActivityCard from '../../components/tasks/detail/GithubActivityCard';
 import QuickActionsCard from '../../components/tasks/detail/QuickActionsCard';
@@ -59,28 +60,36 @@ const TaskDetail = () => {
   const [deleting, setDeleting] = useState(false);
 
   // Charger les données complètes de la tâche depuis l'API (avec les events et endpoints récents)
-  useEffect(() => {
-    let mounted = true;
-    const fetchFresh = async () => {
-      setLoadingApi(true);
-      try {
-        const fresh = await tasksApi.get(taskKey);
-        if (mounted && fresh) {
-          const normalized = normalizeTask(fresh, projects, users, cycles);
-          setApiTask(normalized);
-        }
-      } catch (err) {
-        console.warn(`Impossible de recharger la tâche ${taskKey} depuis l’API`, err);
-      } finally {
-        if (mounted) setLoadingApi(false);
+  const fetchFresh = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoadingApi(true);
+    try {
+      const fresh = await tasksApi.get(taskKey);
+      if (fresh) {
+        const normalized = normalizeTask(fresh, projects, users, cycles);
+        setApiTask(normalized);
       }
-    };
-
-    fetchFresh();
-    return () => {
-      mounted = false;
-    };
+    } catch (err) {
+      console.warn(`Impossible de recharger la tâche ${taskKey} depuis l’API`, err);
+    } finally {
+      if (!silent) setLoadingApi(false);
+    }
   }, [taskKey, projects, users, cycles]);
+
+  useEffect(() => {
+    fetchFresh();
+  }, [fetchFresh]);
+
+  useRealtimeEvent(
+    ['task:updated', 'task:commented', 'github:event', 'endpoint:lifecycle', 'endpoint:updated'],
+    (payload) => {
+      const matchesCode = payload?.code && String(payload.code).toUpperCase() === String(taskKey).toUpperCase();
+      const matchesTaskCode = payload?.taskCode && String(payload.taskCode).toUpperCase() === String(taskKey).toUpperCase();
+      if (matchesCode || matchesTaskCode || !payload?.code) {
+        fetchFresh({ silent: true });
+      }
+    },
+    150,
+  );
 
   // Source de vérité : les données API fraîches si disponibles, sinon le cache du contexte
   const contextTask = tasks.find((t) => t.code === taskKey || t.key === taskKey);

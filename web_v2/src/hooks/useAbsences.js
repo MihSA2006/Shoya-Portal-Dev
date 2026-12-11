@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { absencesApi } from '../api/absences.api';
 import { usersApi } from '../api/users.api';
+import { useRealtimeEvent } from './useRealtime';
 
 /**
  * Normalise une absence issue de l'API pour les composants React.
@@ -85,6 +86,8 @@ const useAbsences = () => {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useRealtimeEvent(['absence:created', 'absence:updated', 'absence:deleted'], refresh, 200);
 
   // ── Ajouter une absence ──
   const addAbsence = useCallback(async (values) => {

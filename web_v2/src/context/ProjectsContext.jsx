@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createProject, mapApiProjectToFrontend } from '../constants/projects';
 import projectsApi from '../api/projects.api';
+import { useRealtimeEvent } from '../hooks/useRealtime';
 
 const ProjectsContext = createContext(null);
 
@@ -26,6 +27,8 @@ export const ProjectsProvider = ({ children }) => {
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
+
+  useRealtimeEvent(['project:created', 'project:updated', 'project:deleted'], loadProjects, 200);
 
   /** Création locale : ajoute un projet dans le frontend sans appel API immédiat */
   const addProject = useCallback(() => {

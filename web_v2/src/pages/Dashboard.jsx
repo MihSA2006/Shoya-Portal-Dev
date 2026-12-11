@@ -11,6 +11,7 @@ import TeamOverviewCard from '../components/dashboard/TeamOverviewCard';
 import { DashboardSkeleton } from '../components/ui/LoadingSkeleton';
 import { buildDashboardView } from '../utils/dashboard';
 import dashboardApi from '../api/dashboard.api';
+import { useRealtimeEvent } from '../hooks/useRealtime';
 
 const Dashboard = () => {
   const [response, setResponse] = useState({ key: '', data: null, error: '' });
@@ -30,6 +31,36 @@ const Dashboard = () => {
       });
     return () => { active = false; };
   }, [cycleId, projectId, reload, requestKey]);
+
+  useRealtimeEvent(
+    [
+      'activity:new',
+      'github:event',
+      'integrations:openapi_imported',
+      'task:created',
+      'task:updated',
+      'task:deleted',
+      'cycle:created',
+      'endpoint:created',
+      'endpoint:updated',
+      'endpoint:deleted',
+      'endpoint:lifecycle',
+      'project:created',
+      'project:updated',
+      'project:deleted',
+      'absence:created',
+      'absence:updated',
+      'absence:deleted',
+    ],
+    () => {
+      dashboardApi.overview(cycleId || undefined, projectId || undefined)
+        .then((result) => {
+          setResponse({ key: requestKey, data: result, error: '' });
+        })
+        .catch(() => {});
+    },
+    400,
+  );
 
   const loading = response.key !== requestKey;
   const data = loading ? null : response.data;

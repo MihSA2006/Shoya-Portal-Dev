@@ -8,6 +8,7 @@ import Logo from '../ui/Logo';
 import Popover from '../ui/Popover';
 import useTheme from '../../hooks/useTheme';
 import { useAuth } from '../../context/authContext';
+import useRealtime, { useRealtimeEvent } from '../../hooks/useRealtime';
 
 const PROFILE_LINKS = [
   { label: 'Mon profil', icon: User, to: '/settings' },
@@ -18,6 +19,7 @@ const PROFILE_LINKS = [
 export default function Navbar({ onMenuClick }) {
   const { theme, toggle } = useTheme();
   const { user, logout } = useAuth();
+  const { connected, mode } = useRealtime();
 
   const currentUser = {
     name: user?.name || 'Utilisateur',
@@ -35,6 +37,35 @@ export default function Navbar({ onMenuClick }) {
   const [notifs, setNotifs] = useState([]);
   const searchRef = useRef(null);
   const unreadCount = notifs.filter((n) => n.unread).length;
+
+  useRealtimeEvent('activity:new', (payload) => {
+    if (!payload?.message) return;
+    setNotifs((prev) => [
+      {
+        id: `act-${payload.id ?? Date.now()}`,
+        title: payload.actor?.name ? `${payload.actor.name} · Activité` : 'Activité temps réel',
+        text: payload.message,
+        time: 'À l’instant',
+        unread: true,
+      },
+      ...prev.slice(0, 29),
+    ]);
+  });
+
+  useRealtimeEvent('github:event', (payload) => {
+    if (!payload?.type) return;
+    const target = payload.taskCode ? ` (${payload.taskCode})` : payload.branch ? ` (${payload.branch})` : '';
+    setNotifs((prev) => [
+      {
+        id: `gh-${payload.id ?? Date.now()}`,
+        title: `GitHub · ${payload.type}${target}`,
+        text: `${payload.actor || 'GitHub'} sur ${payload.repo || 'dépôt'}`,
+        time: 'À l’instant',
+        unread: true,
+      },
+      ...prev.slice(0, 29),
+    ]);
+  });
 
   // Ctrl/Cmd + K shortcut.
   useEffect(() => {
@@ -81,6 +112,24 @@ export default function Navbar({ onMenuClick }) {
 
       {/* Actions */}
       <div className="flex items-center gap-1 pr-2 sm:gap-2 sm:pr-5">
+        <span
+          title={
+            mode === 'ws'
+              ? 'Connexion WebSocket temps réel active'
+              : mode === 'polling'
+              ? 'Synchronisation temps réel active (mode HTTP)'
+              : 'Reconnexion temps réel en cours…'
+          }
+          className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-soft)] sm:inline-flex"
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              connected ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]' : 'bg-amber-500 animate-pulse'
+            }`}
+          />
+          {mode === 'ws' ? 'En direct' : mode === 'polling' ? 'En direct (Sync)' : 'Hors ligne'}
+        </span>
+
         <button className="icon-btn sm:hidden" onClick={() => searchRef.current?.focus()} aria-label="Rechercher">
           <Search size={20} />
         </button>

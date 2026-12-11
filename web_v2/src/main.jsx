@@ -8,6 +8,7 @@ import { EndpointsProvider } from './context/EndpointsContext.jsx';
 import { TasksProvider } from './context/TasksContext.jsx';
 import { GuidesProvider } from './context/GuidesContext.jsx';
 import ToastProvider from './context/ToastProvider.jsx';
+import { RealtimeProvider } from './context/RealtimeContext.jsx';
 import './index.css'; // Global styles.
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -15,15 +16,17 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <ToastProvider>
-          <ProjectsProvider>
-            <EndpointsProvider>
-              <TasksProvider>
-                <GuidesProvider>
-                  <App />
-                </GuidesProvider>
-              </TasksProvider>
-            </EndpointsProvider>
-          </ProjectsProvider>
+          <RealtimeProvider>
+            <ProjectsProvider>
+              <EndpointsProvider>
+                <TasksProvider>
+                  <GuidesProvider>
+                    <App />
+                  </GuidesProvider>
+                </TasksProvider>
+              </EndpointsProvider>
+            </ProjectsProvider>
+          </RealtimeProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

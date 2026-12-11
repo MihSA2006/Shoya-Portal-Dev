@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { starterContent } from '../constants/guides';
 import guidesApi from '../api/guides.api';
 import { GuidesContext } from './guidesContext';
+import { useRealtimeEvent } from '../hooks/useRealtime';
 
 /** Source unique des guides : liste, création, enregistrement, consultation. */
 export const GuidesProvider = ({ children }) => {
@@ -25,6 +26,8 @@ export const GuidesProvider = ({ children }) => {
   useEffect(() => {
     loadGuides();
   }, [loadGuides]);
+
+  useRealtimeEvent(['guide:created', 'guide:updated', 'guide:deleted', 'project:deleted'], loadGuides, 200);
 
   /** Crée un guide via l'API et le renvoie pour redirection vers l'éditeur. */
   const createGuide = useCallback(async ({ projectId, title, content }) => {

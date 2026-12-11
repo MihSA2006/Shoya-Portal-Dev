@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRealtimeEvent } from './useRealtime';
 import permissionsApi from '../api/permissions.api';
 import { PERMISSIONS, enrichApiRole } from '../constants/permissions';
 import { createInitialMatrix, createInitialMeta, matrixFromApiRoles } from '../utils/permissions';
@@ -71,7 +72,15 @@ export default function usePermissionMatrix() {
         }
       })
     );
-    return { codes, cells };
+    useRealtimeEvent(
+    'role:updated',
+    () => {
+      if (!changed) reload();
+    },
+    200,
+  );
+
+  return { codes, cells };
   }, [matrix, saved, roles]);
 
   // Métadonnées affichées : modifiées dans la session → « Vous », sinon dernier enregistrement
@@ -229,6 +238,14 @@ export default function usePermissionMatrix() {
         loadedRef.current = true;
       });
   }, []);
+
+  useRealtimeEvent(
+    'role:updated',
+    () => {
+      if (!changed) reload();
+    },
+    200,
+  );
 
   return {
     // Données

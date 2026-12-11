@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { RealtimeContext } from './realtimeContext';
-import useAuth from '../hooks/useAuth';
+import { useAuth } from '../hooks/useAuth';
 import { useToast } from './toastContext';
 import apiClient from '../api/client';
 

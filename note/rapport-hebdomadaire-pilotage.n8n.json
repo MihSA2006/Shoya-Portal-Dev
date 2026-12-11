@@ -1,0 +1,742 @@
+{
+  "name": "Portail Dev Shoya - Rapport hebdomadaire de pilotage",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Rapport hebdomadaire de pilotage\nChaque vendredi à 16 h, le workflow lit le portail et GitHub, calcule l'avancement du cycle et les risques, puis envoie un rapport à la direction et l'archive dans le portail.\n\n**Avant de lancer :**\n1. Renseigner le nÅ“ud *Configuration* (URL du portail, destinataires, seuils).\n2. Créer 4 identifiants : *Header Auth* pour le portail, *GitHub API*, *SMTP*, et *Google Gemini (PaLM)* pour l'IA (optionnel).\n3. Tester avec *Test manuel* avant d'activer le workflow.\n4. Dans les paramètres, définir ce workflow comme son propre *Error workflow*.",
+        "height": 400,
+        "width": 720,
+        "color": 4
+      },
+      "id": "df4eb5eb-ac92-477d-ac2d-51dbf1f1a7bb",
+      "name": "Note -60_-300",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Contrat d'API attendu du portail (à adapter)\n- `GET /api/cycles/current/tasks` â†’ `{ cycle:{number,startDate,endDate}, tasks:[{code,title,status,lastActivityAt}] }`\n- `GET /api/dashboard/endpoints` â†’ `{ documentedPercent, overdueEndpoints:[...] }`\n- `GET /api/alerts?status=open` â†’ `{ alerts:[{rule,target,openedAt}] }`\n- `GET /api/reports/latest?type=weekly` â†’ `{ stats:{...} }` (une erreur 404 est tolérée)\n- `POST /api/reports` â†’ enregistre le rapport envoyé\n\nStatuts de tâche reconnus : planned, in_development, in_review, in_test, done (ou leurs libellés français).\nRègles d'alerte reconnues : missing_doc, openapi_drift, unplanned_endpoint, stale_pr, stale_task, invalid_branch.",
+        "height": 400,
+        "width": 880,
+        "color": 5
+      },
+      "id": "9f44b67b-a617-4091-af8e-9c5d59bbf0cf",
+      "name": "Note 700_-300",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Principes respectés\n- **Les chiffres sont calculés par le nÅ“ud *Calculs*, jamais par l'IA.** L'IA ne fait que rédiger.\n- **Aucun nom de personne** dans le rapport ni dans la requête IA (règle RG11 : pas de classement individuel).\n- **L'IA est facultative** : si elle est désactivée ou en erreur, un texte de secours est utilisé.\n- Le rapport de la dernière semaine du cycle devient un **bilan de fin de cycle**.",
+        "height": 400,
+        "width": 760,
+        "color": 6
+      },
+      "id": "1cad9272-eed3-484f-9037-32fd19dd45b8",
+      "name": "Note 1640_-300",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 16,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "6bb3c758-c8cc-4092-b084-c6230c50fee4",
+      "name": "Déclencheur vendredi 16h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "60e8bd94-7bce-41e8-b806-fa031c1403f6",
+      "name": "Test manuel",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8d895f79-4083-41be-b53e-a15d0d25e925",
+              "name": "portalUrl",
+              "value": "https://shoya-portal-dev-backend.vercel.app",
+              "type": "string"
+            },
+            {
+              "id": "9c0d5b45-1fad-4ae7-8c7b-9b13dae52179",
+              "name": "githubOwner",
+              "value": "MihSA2006",
+              "type": "string"
+            },
+            {
+              "id": "26ad5620-f17a-47a4-8cc0-0b44cfa41b71",
+              "name": "recipients",
+              "value": "fanomezantsoam50@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "087d7a73-2c7e-41ec-80df-4d1ec9e870bd",
+              "name": "fromEmail",
+              "value": "portail@shoya.online",
+              "type": "string"
+            },
+            {
+              "id": "a66ce3cc-1bc7-41db-8838-9bde8cf030df",
+              "name": "cycleWeeks",
+              "value": 6,
+              "type": "number"
+            },
+            {
+              "id": "6caf0d80-a71b-40cf-bc36-3cd6cbfe1d26",
+              "name": "prThresholdDays",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "1e30db3e-59d5-43c4-b160-93609e83d33a",
+              "name": "inactivityDays",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "1b856d32-f84e-4a6a-b5fe-f2054878351d",
+              "name": "docDelayHours",
+              "value": 48,
+              "type": "number"
+            },
+            {
+              "id": "b680ca1c-77d7-473a-8b29-0d4d0a7a65ce",
+              "name": "aiEnabled",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "139e3443-af82-4c34-865e-c46ae0db60f1",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuration').first().json.portalUrl }}/api/cycles/current/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "71b5efe2-20f1-4dc3-a716-7c4b334d9d9a",
+      "name": "Portail - Tâches du cycle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REMPLACER",
+          "name": "Portail Dev Shoya API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuration').first().json.portalUrl }}/api/dashboard/endpoints",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "39e46018-f19e-4d71-ad26-90fe1f314afd",
+      "name": "Portail - Endpoints",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REMPLACER",
+          "name": "Portail Dev Shoya API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuration').first().json.portalUrl }}/api/alerts?status=open",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "8013c7bf-8851-4313-a143-1b8afba9b447",
+      "name": "Portail - Alertes ouvertes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REMPLACER",
+          "name": "Portail Dev Shoya API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuration').first().json.portalUrl }}/api/reports/latest?type=weekly",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "7f9c46ac-d11a-404f-9218-a6dc4505c40d",
+      "name": "Portail - Dernier rapport",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REMPLACER",
+          "name": "Portail Dev Shoya API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/search/issues",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ 'org:' + $('Configuration').first().json.githubOwner + ' is:pr is:open' }}"
+            },
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "da51eafe-765e-4feb-81f3-69e936e03b3b",
+      "name": "GitHub - Pull Requests ouvertes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "REMPLACER",
+          "name": "GitHub Shoya-labs"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configuration').first().json;\nconst tasksRes = $('Portail - Tâches du cycle').first().json || {};\nconst epRes = $('Portail - Endpoints').first().json || {};\nconst alertsRes = $('Portail - Alertes ouvertes').first().json || {};\nconst lastRes = $('Portail - Dernier rapport').first().json || {};\nconst prRes = $('GitHub - Pull Requests ouvertes').first().json || {};\nconst now = new Date();\nconst DAY = 86400000;\n\n// Jours ouvrés entre deux dates (samedi et dimanche exclus)\nconst businessDaysBetween = (from, to) => {\n  let d = new Date(from);\n  let n = 0;\n  while (d < to) {\n    d = new Date(d.getTime() + DAY);\n    const w = d.getDay();\n    if (w !== 0 && w !== 6) n++;\n  }\n  return n;\n};\n\nconst statusKey = (s) => {\n  const v = String(s || '').toUpperCase();\n  if (/DONE|TERMIN/.test(v)) return 'done';\n  if (/IN_TEST|TEST/.test(v)) return 'in_test';\n  if (/MERGED|REVIEW|REVUE/.test(v)) return 'in_review';\n  if (/IN_DEV|DEV/.test(v)) return 'in_development';\n  return 'planned';\n};\n\nconst RULE_LABELS = {\n  missing_doc: 'endpoint en production sans fiche complète',\n  openapi_drift: 'écart entre OpenAPI et fiche',\n  unplanned_endpoint: 'endpoint codé mais jamais planifié',\n  stale_pr: 'Pull Request ouverte trop longtemps',\n  stale_task: 'tâche sans activité GitHub',\n  invalid_branch: 'branche sans code de tâche valide',\n};\n\n// ---- Cycle et tâches ----\nconst cycle = tasksRes.cycle || {};\nconst tasks = Array.isArray(tasksRes.tasks) ? tasksRes.tasks : [];\nconst totalWeeks = Number(cfg.cycleWeeks) || 6;\nconst start = cycle.startDate ? new Date(cycle.startDate) : null;\nconst end = cycle.endDate ? new Date(cycle.endDate) : null;\nconst week = start ? Math.max(1, Math.min(totalWeeks, Math.ceil((now - start) / (7 * DAY)))) : null;\nconst isCycleEnd = !!end && (end - now) <= 3 * DAY;\n\nconst byStatus = { planned: 0, in_development: 0, in_review: 0, in_test: 0, done: 0 };\ntasks.forEach((t) => { byStatus[statusKey(t.status)]++; });\nconst total = tasks.length;\nconst done = byStatus.done;\nconst donePct = total ? Math.round((done / total) * 100) : 0;\nconst rate = week ? done / week : 0;                       // tâches terminées par semaine\nconst projected = total ? Math.min(total, Math.round(rate * totalWeeks)) : 0;\nconst gap = total - projected;\nlet risk = 'faible';\nif (total && projected < total) risk = projected / total < 0.8 ? 'élevé' : 'modéré';\n\n// ---- Tâches sans activité (sans nom de personne) ----\nconst inactive = tasks\n  .filter((t) => ['in_development', 'in_review', 'in_test'].includes(statusKey(t.status)))\n  .map((t) => ({\n    code: t.code,\n    days: businessDaysBetween(new Date(t.lastActivityAt || t.updatedAt || now), now),\n  }))\n  .filter((t) => t.days >= Number(cfg.inactivityDays))\n  .sort((a, b) => b.days - a.days);\n\n// ---- Pull Requests ouvertes trop longtemps (hors brouillons) ----\nconst prItems = Array.isArray(prRes.items) ? prRes.items : [];\nconst oldPrs = prItems\n  .filter((p) => !p.draft)\n  .map((p) => {\n    const m = String(p.title || '').match(/[A-Z]+-\\d+/);\n    return {\n      repo: String(p.repository_url || '').split('/').pop(),\n      number: p.number,\n      code: m ? m[0] : null,\n      days: businessDaysBetween(new Date(p.created_at), now),\n    };\n  })\n  .filter((p) => p.days >= Number(cfg.prThresholdDays))\n  .sort((a, b) => b.days - a.days);\n\n// ---- Documentation ----\nconst docPctRaw = Number(epRes.documentedPercent);\nconst docPct = Number.isFinite(docPctRaw) ? Math.round(docPctRaw) : null;\nconst overdue = Array.isArray(epRes.overdueEndpoints) ? epRes.overdueEndpoints.length : 0;\n\n// ---- Alertes ouvertes ----\nconst alerts = Array.isArray(alertsRes) ? alertsRes : (Array.isArray(alertsRes.alerts) ? alertsRes.alerts : []);\nconst alertsByRule = {};\nalerts.forEach((a) => {\n  const r = a.rule || a.kind || 'autre';\n  alertsByRule[r] = (alertsByRule[r] || 0) + 1;\n});\n\n// ---- Évolution depuis le dernier rapport ----\nconst prev = lastRes && !lastRes.error ? (lastRes.stats || lastRes) : null;\nconst prevDone = prev && prev.tasks ? Number(prev.tasks.done) : NaN;\nconst prevDoc = prev && prev.documentation ? Number(prev.documentation.documentedPercent) : NaN;\nconst deltaDone = Number.isFinite(prevDone) ? done - prevDone : null;\nconst deltaDoc = Number.isFinite(prevDoc) && docPct !== null ? docPct - prevDoc : null;\n\nconst stats = {\n  cycle: { number: cycle.number ?? null, week, totalWeeks, isCycleEnd },\n  tasks: { total, done, donePercent: donePct, byStatus, projectedDoneAtCycleEnd: projected, expectedGap: gap },\n  risk,\n  documentation: {\n    documentedPercent: docPct,\n    targetPercent: 100,\n    overdueCount: overdue,\n    delayTargetHours: Number(cfg.docDelayHours),\n  },\n  attention: {\n    staleTasks: inactive.slice(0, 5),\n    oldPullRequests: oldPrs.slice(0, 5),\n    openAlertsCount: alerts.length,\n    openAlertsByRule: alertsByRule,\n  },\n  evolution: { deltaDoneTasks: deltaDone, deltaDocumentedPercent: deltaDoc },\n};\n\n// ---- Texte de secours (sans IA) ----\nconst n = cycle.number ?? '?';\nconst title = isCycleEnd\n  ? `Bilan de fin de cycle ${n} : ${done} tâches sur ${total} terminées`\n  : `Cycle ${n}, semaine ${week ?? '?'} sur ${totalWeeks} : risque ${risk} de retard`;\n\nconst L = [title, '', '**Avancement**'];\nif (total) {\n  L.push(`- ${done} tâche(s) sur ${total} terminée(s) (${donePct} %).`);\n  if (deltaDone !== null) L.push(`- ${deltaDone >= 0 ? '+' : ''}${deltaDone} tâche(s) terminée(s) depuis le dernier rapport.`);\n  if (!isCycleEnd) {\n    L.push(`- Au rythme actuel, ${projected} tâche(s) seront terminées à la fin du cycle${gap > 0 ? `, soit ${gap} de moins que prévu` : ''} (estimation).`);\n  }\n} else {\n  L.push('- Aucune tâche trouvée pour ce cycle.');\n}\n\nL.push('', '**Documentation**');\nif (docPct !== null) L.push(`- ${docPct} % des endpoints en production ont une fiche complète (objectif : 100 %).`);\nelse L.push('- Donnée indisponible cette semaine.');\nif (overdue > 0) L.push(`- ${overdue} fiche(s) dépassent le délai de ${cfg.docDelayHours} h après la mise en production.`);\nif (deltaDoc !== null && deltaDoc !== 0) L.push(`- ${deltaDoc > 0 ? '+' : ''}${deltaDoc} point(s) depuis le dernier rapport.`);\n\nL.push('', \"**Points d'attention**\");\nconst att = [];\noldPrs.slice(0, 5).forEach((p) =>\n  att.push(`- Pull Request ${p.code ? p.code + ' ' : ''}(${p.repo} #${p.number}) ouverte depuis ${p.days} jours ouvrés`));\ninactive.slice(0, 5).forEach((t) =>\n  att.push(`- ${t.code} : aucune activité GitHub depuis ${t.days} jours ouvrés`));\nObject.entries(alertsByRule).forEach(([r, c]) =>\n  att.push(`- ${c} alerte(s) ouverte(s) : ${RULE_LABELS[r] || r}`));\nif (!att.length) att.push(\"- Aucun point d'attention cette semaine.\");\nL.push(...att);\n\nif (!isCycleEnd && total && risk !== 'faible') {\n  L.push('', '**À décider**', '- Faut-il reporter une tâche au cycle suivant pour sécuriser la livraison ?');\n}\nconst fallbackText = L.join('\\n');\n\n// ---- Requête pour l'IA (elle ne reçoit que des chiffres agrégés, aucun nom) ----\nconst system =\n  \"Tu rédiges le rapport hebdomadaire de pilotage d'une équipe de développement pour sa direction. \" +\n  \"Règles : utilise UNIQUEMENT les chiffres du JSON fourni, n'invente aucun chiffre ni aucun nom ; \" +\n  \"ne cite aucune personne et ne fais aucune évaluation individuelle ; si une donnée est absente (null), dis-le simplement ; \" +\n  \"présente la projection de fin de cycle comme une estimation. \" +\n  \"Structure : une ligne de titre, puis les sections **Avancement**, **Documentation**, **Points d'attention** \" +\n  \"et **À décider** (1 à 2 suggestions formulées comme des propositions, seulement si le risque n'est pas faible). \" +\n  \"Si cycle.isCycleEnd est vrai, rédige un bilan de fin de cycle. \" +\n  \"Texte brut, listes avec des tirets, 200 mots maximum, ton factuel, en français.\";\n\nconst aiRequest = {\n  system,\n  messages: [{ role: 'user', content: JSON.stringify(stats) }],\n};\n\nreturn [{ json: { stats, fallbackText, aiRequest, title, cycleNumber: cycle.number ?? null, week, totalWeeks, isCycleEnd } }];\n"
+      },
+      "id": "449ef6b1-32c1-45b5-bc31-5199f2a43fec",
+      "name": "Calculs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "fdbfca5a-53df-4ecb-ac6c-2a08f0bcd282",
+              "leftValue": "={{ $('Configuration').first().json.aiEnabled }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "60d08813-833d-4b2b-84bb-834e4efa2e38",
+      "name": "Rédaction IA activée ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 2.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.aiRequest.messages[0].content }}",
+              "role": "user"
+            }
+          ]
+        },
+        "simplify": true,
+        "jsonOutput": false,
+        "options": {
+          "systemMessage": "={{ $json.aiRequest.system }}",
+          "maxOutputTokens": 1000,
+          "temperature": 0.3
+        }
+      },
+      "id": "69b2f4f8-b99a-4edb-8f9b-d3822fd71f71",
+      "name": "Rédaction IA (Gemini)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        200
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REMPLACER",
+          "name": "Google Gemini(PaLM) account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Calculs').first().json;\n\n// Texte : réponse de l'IA si elle a fonctionné, sinon texte de secours\nlet text = base.fallbackText;\nlet source = 'modele';\ntry {\n  const r = $('Rédaction IA (Gemini)').first().json;\n  const parts = r && !r.error && r.content && r.content.parts;\n  const t = Array.isArray(parts) ? parts.map((part) => part.text || '').join('').trim() : '';\n  if (t) { text = String(t).trim(); source = 'ia'; }\n} catch (e) { /* branche IA non exécutée : on garde le texte de secours */ }\n\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst inline = (s) => esc(s).replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');\n\nconst out = [];\nlet inList = false;\nlet first = true;\nfor (const raw of text.split('\\n')) {\n  const line = raw.trim();\n  if (!line) {\n    if (inList) { out.push('</ul>'); inList = false; }\n    continue;\n  }\n  if (/^[-•]\\s+/.test(line)) {\n    if (!inList) { out.push('<ul style=\"margin:4px 0 12px 18px;padding:0\">'); inList = true; }\n    out.push('<li style=\"margin:3px 0\">' + inline(line.replace(/^[-•]\\s+/, '')) + '</li>');\n    continue;\n  }\n  if (inList) { out.push('</ul>'); inList = false; }\n  const clean = line.replace(/^#+\\s*/, '');\n  if (first) {\n    out.push('<h2 style=\"margin:0 0 14px;font-size:20px;color:#0f172a\">' + inline(clean) + '</h2>');\n    first = false;\n  } else {\n    out.push('<p style=\"margin:14px 0 4px;font-size:15px;color:#0f172a\">' + inline(clean) + '</p>');\n  }\n}\nif (inList) out.push('</ul>');\n\nconst footer = source === 'ia'\n  ? 'Texte rédigé par une IA à partir de chiffres calculés par le workflow. La prévision de fin de cycle est une estimation.'\n  : 'Rapport généré automatiquement à partir des chiffres du portail et de GitHub. La prévision de fin de cycle est une estimation.';\n\nconst html =\n  '<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;padding:20px;color:#1e293b;line-height:1.5\">' +\n  out.join('') +\n  '<hr style=\"border:none;border-top:1px solid #e2e8f0;margin:20px 0 10px\">' +\n  '<p style=\"font-size:12px;color:#64748b;margin:0\">' + esc(footer) + '</p>' +\n  '</div>';\n\nconst subject = base.isCycleEnd\n  ? `Bilan de fin de cycle ${base.cycleNumber ?? ''}`.trim()\n  : `Rapport de pilotage – Cycle ${base.cycleNumber ?? '?'}, semaine ${base.week ?? '?'}/${base.totalWeeks}`;\n\nconst archive = {\n  type: base.isCycleEnd ? 'cycle_end' : 'weekly',\n  cycleNumber: base.cycleNumber,\n  week: base.week,\n  generatedAt: new Date().toISOString(),\n  source,\n  text,\n  stats: base.stats,\n};\n\nreturn [{ json: { subject, html, text, archive } }];\n"
+      },
+      "id": "eaa48782-8ab2-4cf9-ba04-113168b0b31c",
+      "name": "Mise en forme",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Configuration').first().json.fromEmail }}",
+        "toEmail": "={{ $('Configuration').first().json.recipients }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "a8e49107-ef6e-4881-a73d-4c33c82affa6",
+      "name": "Envoyer le rapport",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2640,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REMPLACER",
+          "name": "SMTP Shoya Labs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuration').first().json.portalUrl }}/api/reports",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Mise en forme').first().json.archive) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "2e6bdc24-1399-4e53-8e9b-15abc615c0ac",
+      "name": "Archiver dans le portail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REMPLACER",
+          "name": "Portail Dev Shoya API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "content": "## Gestion des erreurs\nSi le portail ou GitHub est indisponible après 3 essais, ce flux prévient l'administrateur au lieu d'échouer en silence. Remplacer l'adresse du destinataire.",
+        "height": 200,
+        "width": 560,
+        "color": 3
+      },
+      "id": "1b367722-f7ed-466a-a1bb-9bd3b6d46e02",
+      "name": "Note -60_560",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "377778de-f10d-431d-8e0d-6bc3ed93d239",
+      "name": "Erreur du workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "portail@shoya-labs.example",
+        "toEmail": "admin@shoya-labs.example",
+        "subject": "=Échec du rapport hebdomadaire de pilotage",
+        "emailFormat": "text",
+        "text": "={{ 'Le workflow Â« ' + $json.workflow.name + ' Â» a échoué.\\n\\nNÅ“ud : ' + ($json.execution.lastNodeExecuted || 'inconnu') + '\\nErreur : ' + ($json.execution.error ? $json.execution.error.message : 'inconnue') + '\\n\\nExécution : ' + ($json.execution.url || '') }}",
+        "options": {}
+      },
+      "id": "70853032-79be-4b65-8280-17f54c33b722",
+      "name": "Alerte administrateur",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        700
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "REMPLACER",
+          "name": "SMTP Shoya Labs"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Déclencheur vendredi 16h": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manuel": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Portail - Tâches du cycle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Portail - Tâches du cycle": {
+      "main": [
+        [
+          {
+            "node": "Portail - Endpoints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Portail - Endpoints": {
+      "main": [
+        [
+          {
+            "node": "Portail - Alertes ouvertes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Portail - Alertes ouvertes": {
+      "main": [
+        [
+          {
+            "node": "Portail - Dernier rapport",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Portail - Dernier rapport": {
+      "main": [
+        [
+          {
+            "node": "GitHub - Pull Requests ouvertes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub - Pull Requests ouvertes": {
+      "main": [
+        [
+          {
+            "node": "Calculs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculs": {
+      "main": [
+        [
+          {
+            "node": "Rédaction IA activée ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rédaction IA activée ?": {
+      "main": [
+        [
+          {
+            "node": "Rédaction IA (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mise en forme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mise en forme": {
+      "main": [
+        [
+          {
+            "node": "Envoyer le rapport",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer le rapport": {
+      "main": [
+        [
+          {
+            "node": "Archiver dans le portail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erreur du workflow": {
+      "main": [
+        [
+          {
+            "node": "Alerte administrateur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rédaction IA (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Mise en forme",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Indian/Antananarivo"
+  },
+  "pinData": {}
+}

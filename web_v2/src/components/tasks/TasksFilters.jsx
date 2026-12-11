@@ -1,4 +1,4 @@
-import { Box, Calendar, CirclePlus, CircleDot, RotateCcw, User } from 'lucide-react';
+import { Box, Calendar, CalendarPlus, CirclePlus, CircleDot, RotateCcw, User } from 'lucide-react';
 import {
   TASK_STATUSES as DEFAULT_STATUSES,
 } from '../../constants/tasks';
@@ -28,6 +28,7 @@ const TasksFilters = ({
   onChange,
   onReset,
   onCreate,
+  onCreateCycle,
   projects = [],
   users = [],
   cycles = [],
@@ -78,6 +79,12 @@ const TasksFilters = ({
           <CirclePlus size={18} />
           Créer une tâche
         </button>
+        {onCreateCycle && (
+          <button className="btn btn-outline" type="button" onClick={onCreateCycle}>
+            <CalendarPlus size={18} />
+            Créer un cycle
+          </button>
+        )}
         <button
           className="icon-btn border border-[var(--border)]"
           type="button"

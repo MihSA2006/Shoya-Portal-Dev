@@ -109,10 +109,8 @@ cd api
 # Appliquer les tables selon le schéma Prisma
 npx prisma db push
 
-# Créer le compte administrateur initial (et données de démo)
+# Créer uniquement le compte administrateur initial
 npm run seed
-# Ou avec démo complète :
-# SEED_DEMO=true npm run seed
 ```
 
 ---

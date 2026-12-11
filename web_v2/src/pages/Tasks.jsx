@@ -1,5 +1,6 @@
 import { useContext, useMemo, useState } from 'react';
 import NewTaskModal from '../components/tasks/NewTaskModal';
+import NewCycleModal from '../components/tasks/NewCycleModal';
 import TaskBoard from '../components/tasks/TaskBoard';
 import TasksFilters from '../components/tasks/TasksFilters';
 import TasksHeader from '../components/tasks/TasksHeader';
@@ -14,6 +15,7 @@ const Tasks = () => {
   const { user } = useContext(AuthContext);
   const toast = useToast();
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'super_admin';
+  const canCreateCycle = user?.role === 'ADMIN' || user?.role === 'LEAD';
 
   const {
     tasks,
@@ -24,6 +26,7 @@ const Tasks = () => {
     loading,
     error,
     addTask,
+    addCycle,
     move,
     deleteTask,
     markRead,
@@ -37,6 +40,7 @@ const Tasks = () => {
   });
 
   const [creating, setCreating] = useState(false);
+  const [creatingCycle, setCreatingCycle] = useState(false);
 
   // Le cycle courant sert de valeur active par défaut si aucun cycle spécifique n'a été sélectionné
   const effectiveCycleId = filters.cycle === 'all' && currentCycle ? String(currentCycle.id) : filters.cycle;
@@ -102,6 +106,17 @@ const Tasks = () => {
     }
   };
 
+  const handleCreateCycle = async (data) => {
+    try {
+      const cycle = await addCycle(data);
+      setFilters((prev) => ({ ...prev, cycle: String(cycle.id) }));
+      toast.success(`Cycle ${cycle.number} créé avec succès.`);
+    } catch (err) {
+      toast.error(err?.message || 'Erreur lors de la création du cycle.');
+      throw err;
+    }
+  };
+
   if (loading && tasks.length === 0) return <TasksSkeleton />;
 
   // La nouvelle tâche hérite des filtres actifs pour rester visible après création.
@@ -125,6 +140,7 @@ const Tasks = () => {
         onChange={(key, value) => setFilters((prev) => ({ ...prev, [key]: value }))}
         onReset={resetFilters}
         onCreate={() => setCreating(true)}
+        onCreateCycle={canCreateCycle ? () => setCreatingCycle(true) : undefined}
         projects={projects}
         users={users}
         cycles={cycles}
@@ -148,6 +164,12 @@ const Tasks = () => {
           projects={projects}
           users={users}
           cycles={cycles}
+        />
+      )}
+      {creatingCycle && (
+        <NewCycleModal
+          onClose={() => setCreatingCycle(false)}
+          onCreate={handleCreateCycle}
         />
       )}
     </div>

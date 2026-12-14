@@ -411,9 +411,9 @@
         "operation": "message",
         "modelId": {
           "__rl": true,
-          "value": "models/gemini-2.5-flash",
+          "value": "models/gemini-3.8-flash",
           "mode": "list",
-          "cachedResultName": "Gemini 2.5 Flash"
+          "cachedResultName": "Gemini 3.8 Flash"
         },
         "messages": {
           "values": [

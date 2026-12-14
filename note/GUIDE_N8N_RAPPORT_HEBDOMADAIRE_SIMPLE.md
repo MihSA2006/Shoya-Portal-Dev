@@ -515,6 +515,14 @@ Résultat attendu :
 - vérifier le credential Header Auth;
 - vérifier que le nom d'en-tête est `x-api-key`.
 
+### Le nœud Gemini retourne une erreur `404`
+
+- ouvrir **Rédaction IA (Gemini)** et choisir dans **Model** un modèle proposé par la liste;
+- sélectionner le credential **Google Gemini (PaLM) API**;
+- enregistrer le nœud et relancer l'exécution.
+
+Le modèle prérempli dans le workflow est `Gemini 3.8 Flash`. Si ce modèle n'est pas proposé pour votre clé, choisissez-en un autre visible dans la liste.
+
 ### Les tâches sont toutes à zéro
 
 - vérifier qu'elles sont affectées au cycle courant;

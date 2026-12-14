@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Bell, Sun, Moon, ChevronDown, Menu,
   User, Settings, LifeBuoy, LogOut, CheckCheck,
@@ -9,6 +9,7 @@ import Popover from '../ui/Popover';
 import useTheme from '../../hooks/useTheme';
 import { useAuth } from '../../context/authContext';
 import useRealtime, { useRealtimeEvent } from '../../hooks/useRealtime';
+import alertsApi from '../../api/alerts.api';
 
 const PROFILE_LINKS = [
   { label: 'Mon profil', icon: User, to: '/settings' },
@@ -35,8 +36,30 @@ export default function Navbar({ onMenuClick }) {
   };
 
   const [notifs, setNotifs] = useState([]);
+  const [alertUnreadCount, setAlertUnreadCount] = useState(0);
   const searchRef = useRef(null);
-  const unreadCount = notifs.filter((n) => n.unread).length;
+  const unreadCount = notifs.filter((n) => n.unread).length + alertUnreadCount;
+
+  const refreshAlertCount = useCallback(async () => {
+    try {
+      const { unreadCount: count } = await alertsApi.notifications();
+      setAlertUnreadCount(count);
+    } catch (error) {
+      console.error('Impossible de charger le nombre de notifications', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(refreshAlertCount, 0);
+    const handleRead = () => refreshAlertCount();
+    window.addEventListener('alerts:read', handleRead);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('alerts:read', handleRead);
+    };
+  }, [refreshAlertCount]);
+
+  useRealtimeEvent('alert:notification', refreshAlertCount);
 
   useRealtimeEvent('activity:new', (payload) => {
     if (!payload?.message) return;
@@ -80,7 +103,15 @@ export default function Navbar({ onMenuClick }) {
   }, []);
 
   const markRead = (id) => setNotifs((l) => l.map((n) => (n.id === id ? { ...n, unread: false } : n)));
-  const markAllRead = () => setNotifs((l) => l.map((n) => ({ ...n, unread: false })));
+  const markAllRead = async () => {
+    try {
+      await alertsApi.markAllRead();
+      setAlertUnreadCount(0);
+      setNotifs((items) => items.map((item) => ({ ...item, unread: false })));
+    } catch (error) {
+      console.error('Impossible de marquer les alertes comme lues', error);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-50 flex h-16 items-center bg-[var(--surface)] border-b border-[var(--border)]">
@@ -144,7 +175,7 @@ export default function Navbar({ onMenuClick }) {
             </button>
           )}
         >
-          {() => (
+          {({ close }) => (
             <div>
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
                 <div>
@@ -161,6 +192,13 @@ export default function Navbar({ onMenuClick }) {
                   <CheckCheck size={14} /> Tout marquer comme lu
                 </button>
               </div>
+              <Link
+                to="/notifications"
+                onClick={close}
+                className="flex items-center justify-center gap-2 border-b border-[var(--border)] px-4 py-2.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-2)]"
+              >
+                <Bell size={14} /> Consulter les alertes du portail
+              </Link>
 
               <ul className="max-h-80 overflow-y-auto">
                 {notifs.map((n) => (

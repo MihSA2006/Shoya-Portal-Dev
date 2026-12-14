@@ -8,6 +8,7 @@ import {
   BookOpen,
   Users,
   Settings,
+  Bell,
 } from 'lucide-react';
 
 import Dashboard from '../pages/Dashboard.jsx';
@@ -29,6 +30,7 @@ import AdminProjects from '../pages/administration/Projects.jsx';
 import AdminAlertThresholds from '../pages/administration/AlertThresholds.jsx';
 import AdminAuditLog from '../pages/administration/AuditLog.jsx';
 import Permissions from '../pages/Permissions.jsx';
+import Notifications from '../pages/Notifications.jsx';
 
 const SUFFIX = 'Portal Dev Shoya';
 
@@ -43,6 +45,7 @@ export const PAGES = [
   { path: '/guides', name: 'Guides', title: `Guides | ${SUFFIX}`, icon: BookOpen, element: <GuideCreate /> },
   { path: '/tasks', name: 'Tâches', title: `Tâches | ${SUFFIX}`, icon: CheckSquare, element: <Tasks /> },
   { path: '/absences', name: 'Absences', title: `Absences | ${SUFFIX}`, icon: CalendarOff, element: <Absences /> },
+  { path: '/notifications', name: 'Notifications', title: `Notifications | ${SUFFIX}`, icon: Bell, element: <Notifications /> },
   {
     path: '/administration',
     name: 'Administration',

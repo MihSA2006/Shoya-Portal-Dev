@@ -396,6 +396,14 @@ Après l'envoi SMTP :
 3. vérifier que le nœud **Mise en forme** utilise le texte de secours;
 4. vérifier que l'envoi continue.
 
+### Le nœud Gemini retourne une erreur `404`
+
+1. ouvrir **Rédaction IA (Gemini)** et choisir un modèle proposé par la liste;
+2. confirmer que le credential **Google Gemini (PaLM) API** est sélectionné;
+3. enregistrer et relancer l'exécution.
+
+Le modèle prérempli est `Gemini 3.8 Flash`. Si la liste ne le propose pas pour votre clé, choisir un modèle disponible dans la liste.
+
 ## 16. Exemple de rapport attendu
 
 ```text

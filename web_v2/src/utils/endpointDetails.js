@@ -48,14 +48,26 @@ export const getEndpointDetails = (project, endpoint) => {
 
   const rawRequest = exampleOfKind(rawExamples, 'REQUEST');
   const rawResponse = exampleOfKind(rawExamples, 'RESPONSE_SUCCESS');
+  const rawErrorResponse = exampleOfKind(rawExamples, 'RESPONSE_ERROR');
   const rawErrors = Array.isArray(raw.errorCodes)
     ? raw.errorCodes
     : null;
+  const parsedErrorResponse = parseExample(rawErrorResponse?.body);
+  const responseError = parsedErrorResponse && typeof parsedErrorResponse === 'object'
+    ? parsedErrorResponse
+    : {};
   const errors = (rawErrors ?? []).map((error) => ({
     code: error.code,
     title: error.title ?? error.message ?? `Erreur ${error.code}`,
     description: error.description ?? error.explanation ?? '',
   }));
+  if (errors.length === 0 && rawErrorResponse) {
+    errors.push({
+      code: rawErrorResponse.httpStatus ?? responseError.statusCode ?? '',
+      title: responseError.message ?? responseError.error ?? 'Réponse d’erreur',
+      description: responseError.description ?? '',
+    });
+  }
   const bodyFields = parameterFields(rawParams.filter((param) => param.location === 'BODY'));
   const responseFields = parameterFields(rawParams.filter((param) => param.location === 'RESPONSE'));
   const rawBodyExample = parseExample(rawRequest?.body);

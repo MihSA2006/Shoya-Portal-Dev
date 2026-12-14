@@ -9,7 +9,7 @@ const ENV_TONES = { local: 'muted', staging: 'cyan', production: 'accent' };
 /** Fil d'Ariane, méthode, titre, sélecteur d'environnement et actions d'édition. */
 const EndpointHeader = ({
   project, endpoint, env, onEnv,
-  editing = false, dirty = false, saved = false, hasOverride = false,
+  editing = false, dirty = false, saved = false, saving = false, hasOverride = false,
   onEdit, onCancel, onSave, onRestore,
 }) => {
   const available = ENVIRONMENTS.filter(({ key }) => project.environments[key]);
@@ -67,7 +67,7 @@ const EndpointHeader = ({
           </label>
 
           {editing ? (
-            <EditActions dirty={dirty} onCancel={onCancel} onSave={onSave} />
+            <EditActions dirty={dirty} saving={saving} onCancel={onCancel} onSave={onSave} />
           ) : (
             <>
               {hasOverride && (

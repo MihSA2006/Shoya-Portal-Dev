@@ -227,19 +227,19 @@ export function validateDraft(d) {
 /* ───────── Complétude ───────── */
 export function getCompleteness(d) {
   const filled = (s) => String(s ?? '').trim().length > 0;
-  const fieldsOk = !d.hasBody || (d.fields.length > 0 && d.fields.every((f) => filled(f.name)));
   const requestExampleOk = !d.hasBody || (d.fields.length > 0 && d.fields.every((f) => !f.required || filled(f.example)));
+  const hasValidError = d.errorList.some((error) =>
+    /^[1-5]\d\d$/.test(String(error.code).trim()) && filled(error.title)
+  );
 
   const checks = [
     { id: 'title', label: 'Titre', ok: filled(d.name) },
     { id: 'method', label: 'Méthode HTTP', ok: !!d.method },
     { id: 'path', label: 'Chemin', ok: d.path.trim().startsWith('/') && !/\s/.test(d.path) },
-    { id: 'description', label: 'Description', ok: d.description.trim().length >= 10 },
-    { id: 'auth', label: 'Authentification', ok: d.auth === 'Aucune' || (filled(d.auth) && filled(d.permission)) },
-    { id: 'params', label: 'Paramètres', ok: d.headers.length > 0 && fieldsOk },
-    { id: 'request-example', label: 'Exemple de requête', ok: requestExampleOk },
-    { id: 'response', label: 'Exemple de réponse', ok: filled(d.responseExample) || Number(d.responseStatus) === 204 },
-    { id: 'errors', label: "Réponses d'erreur", ok: d.errorList.length > 0 },
+    { id: 'description', label: 'Description (20 caractères minimum)', ok: d.description.trim().length >= 20 },
+    { id: 'request-example', label: 'Exemple de requête', ok: d.method === 'GET' || requestExampleOk },
+    { id: 'response', label: 'Exemple de réponse de succès', ok: filled(d.responseExample) },
+    { id: 'errors', label: "Réponses d'erreur", ok: hasValidError },
   ];
 
   const passed = checks.filter((c) => c.ok).length;

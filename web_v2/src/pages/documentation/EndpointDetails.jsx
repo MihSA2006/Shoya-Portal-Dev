@@ -6,16 +6,20 @@ import { getBaseUrl } from '../../utils/overview';
 import { getEndpointSlug, getProjectSlug } from '../../utils/documentation';
 import { buildEndpointExamples } from '../../utils/bodyExamples';
 import {
-  applyEdit, draftToView, fromDraft, isDraftDirty, toDraft, validateDraft,
+  applyEdit, buildBodyExample, draftToView, fromDraft, isDraftDirty, stringifyExample, toDraft, validateDraft,
 } from '../../utils/endpointDraft';
 import useEndpointEdit from '../../hooks/useEndpointEdit';
 import useInView from '../../hooks/useInView';
+import { useAuth } from '../../context/authContext';
+import { useEndpoints } from '../../context/endpointsContext';
+import endpointsApi from '../../api/endpoints.api';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import MarkdownText from '../../components/ui/MarkdownText';
 import AuthInfo from '../../components/documentation/endpoint/AuthInfo';
 import CodeExamples from '../../components/documentation/endpoint/CodeExamples';
 import EndpointFooter from '../../components/documentation/endpoint/EndpointFooter';
 import EndpointHeader from '../../components/documentation/endpoint/EndpointHeader';
+import EndpointReviewActions from '../../components/documentation/endpoint/EndpointReviewActions';
 import EndpointRoute from '../../components/documentation/endpoint/EndpointRoute';
 import ErrorsCard from '../../components/documentation/endpoint/ErrorsCard';
 import HeadersTable from '../../components/documentation/endpoint/HeadersTable';
@@ -26,6 +30,73 @@ import EndpointEditor from '../../components/documentation/endpoint/edit/Endpoin
 import FloatingSaveBar from '../../components/documentation/endpoint/edit/FloatingSaveBar';
 import { EndpointSkeleton } from '../../components/ui/LoadingSkeleton';
 import useInitialSkeleton from '../../hooks/useInitialSkeleton';
+
+const toParamInput = (param, location = param.location) => ({
+  location,
+  name: param.name,
+  type: param.type || 'string',
+  required: Boolean(param.required),
+  defaultValue: param.defaultValue != null
+    ? String(param.defaultValue)
+    : param.example !== undefined
+      ? stringifyExample(param.example)
+      : null,
+  constraints: param.constraints ?? null,
+  description: param.description ?? null,
+  children: (param.children ?? []).map((child) => toParamInput(child, location)),
+});
+
+const paramsFromDraft = (draft, baseEndpoint) => {
+  const preserved = (baseEndpoint.raw?.params ?? [])
+    .filter((param) => ['PATH', 'QUERY', 'RESPONSE'].includes(param.location))
+    .map((param) => toParamInput(param));
+  const { details: changedDetails } = fromDraft(draft);
+  const headers = draft.headers
+    .filter((header) => header.name.trim())
+    .map((header) => toParamInput({ ...header, name: header.name.trim() }, 'HEADER'));
+  const body = draft.hasBody
+    ? (changedDetails.body?.fields ?? []).map((field) => toParamInput(field, 'BODY'))
+    : [];
+  return [...preserved, ...headers, ...body];
+};
+
+const examplesFromDraft = (draft, baseEndpoint) => {
+  const examples = [];
+  if (draft.method !== 'GET') {
+    examples.push({
+      kind: 'REQUEST',
+      title: 'Exemple de requête',
+      body: JSON.stringify(draft.hasBody ? (buildBodyExample(draft.fields) ?? {}) : {}, null, 2),
+    });
+  } else {
+    const request = baseEndpoint.raw?.examples?.find((example) => example.kind === 'REQUEST');
+    if (request) examples.push(request);
+  }
+  if (draft.responseExample.trim()) {
+    examples.push({
+      kind: 'RESPONSE_SUCCESS',
+      title: 'Réponse avec succès',
+      httpStatus: Number(draft.responseStatus) || 200,
+      body: JSON.stringify(JSON.parse(draft.responseExample), null, 2),
+    });
+  }
+  const error = draft.errorList.find((item) => item.code && item.title.trim());
+  if (error) {
+    const statusCode = Number(error.code);
+    examples.push({
+      kind: 'RESPONSE_ERROR',
+      title: error.title.trim(),
+      httpStatus: statusCode,
+      body: JSON.stringify({
+        statusCode,
+        message: error.title.trim(),
+        error: error.title.trim(),
+        ...(error.description.trim() ? { details: error.description.trim() } : {}),
+      }, null, 2),
+    });
+  }
+  return examples;
+};
 
 /** Détail d'un endpoint (consultation + édition) : même page pour tous les projets. Utiliser key={project.id} pour réinitialiser l'environnement. */
 const EndpointDetails = ({ project, categories }) => {
@@ -53,7 +124,9 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
     () => (baseEndpoint ? getEndpointDetails(project, baseEndpoint) : null),
     [project, baseEndpoint]
   );
-  const { edit, save, reset } = useEndpointEdit(project.id, slug);
+  const { edit, reset } = useEndpointEdit(project.id, slug);
+  const { user } = useAuth();
+  const { refreshEndpoints } = useEndpoints();
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(null);
@@ -62,6 +135,10 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
   const [bodyFormat, setBodyFormat] = useState('json');
   const [confirm, setConfirm] = useState(null); // 'discard' | 'restore'
   const [savedFlash, setSavedFlash] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [workflowBusy, setWorkflowBusy] = useState(false);
+  const [workflowMessage, setWorkflowMessage] = useState('');
+  const [workflowError, setWorkflowError] = useState('');
 
   const headerRef = useRef(null);
   const headerVisible = useInView(headerRef);
@@ -123,7 +200,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
   };
   const requestCancel = () => (dirty ? setConfirm('discard') : closeEditor());
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (issueCount > 0) {
       setSubmitted(true);
       // Fait défiler jusqu'au premier champ invalide
@@ -134,9 +211,65 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
       }, 50);
       return;
     }
-    save(fromDraft(draft));
-    closeEditor();
-    setSavedFlash(true);
+    setSaving(true);
+    setWorkflowError('');
+    try {
+      const { endpoint: endpointDraft, details } = fromDraft(draft);
+      const authRequired = draft.auth === 'Aucune'
+        ? null
+        : draft.permission
+          ? `${draft.auth} (Scope: ${draft.permission})`
+          : draft.auth || null;
+
+      await endpointsApi.update(baseEndpoint.id, {
+        title: endpointDraft.name,
+        method: endpointDraft.method,
+        path: endpointDraft.path,
+        version: endpointDraft.version,
+        description: details.description,
+        authRequired,
+        notes: details.notes.join('\n') || null,
+        errorCodes: details.errors.map((error) => ({
+          code: String(error.code),
+          title: error.title,
+          description: error.description,
+        })),
+      });
+      await endpointsApi.setParams(baseEndpoint.id, paramsFromDraft(draft, baseEndpoint));
+      await endpointsApi.setExamples(baseEndpoint.id, examplesFromDraft(draft, baseEndpoint));
+      reset();
+      await refreshEndpoints();
+      closeEditor();
+      setSavedFlash(true);
+      setWorkflowMessage('Modifications enregistrées dans le portail.');
+    } catch (error) {
+      setWorkflowError(error.message || 'Impossible d’enregistrer la fiche côté serveur.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const role = String(user?.role?.code ?? user?.role ?? '').toUpperCase();
+  const runWorkflowAction = async (action) => {
+    setWorkflowBusy(true);
+    setWorkflowError('');
+    setWorkflowMessage('');
+    try {
+      if (action === 'submit') {
+        await endpointsApi.submit(baseEndpoint.id);
+        setWorkflowMessage('Fiche soumise pour relecture.');
+      } else {
+        await endpointsApi.publish(baseEndpoint.id, {
+          summary: `Publication de la documentation ${endpoint.name || endpoint.path}`,
+        });
+        setWorkflowMessage('Documentation publiée.');
+      }
+      await refreshEndpoints();
+    } catch (error) {
+      setWorkflowError(error.message || 'Impossible d’effectuer cette action.');
+    } finally {
+      setWorkflowBusy(false);
+    }
   };
 
   return (
@@ -151,6 +284,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
               onEnv={onEnv}
               editing={editing}
               dirty={dirty}
+              saving={saving}
               saved={savedFlash}
               hasOverride={!!edit}
               onEdit={startEdit}
@@ -159,6 +293,18 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
               onRestore={() => setConfirm('restore')}
             />
           </div>
+
+          {!editing && (
+            <EndpointReviewActions
+              endpoint={baseEndpoint}
+              role={role}
+              busy={workflowBusy}
+              message={workflowMessage}
+              error={workflowError}
+              onSubmit={() => runWorkflowAction('submit')}
+              onPublish={() => runWorkflowAction('publish')}
+            />
+          )}
 
           {editing ? (
             <EndpointEditor
@@ -213,7 +359,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
       <EndpointFooter project={project} meta={details.meta} />
 
       {editing && !headerVisible && (
-        <FloatingSaveBar dirty={dirty} errorCount={submitted ? issueCount : 0} onCancel={requestCancel} onSave={handleSave} />
+        <FloatingSaveBar dirty={dirty} errorCount={submitted ? issueCount : 0} saving={saving} onCancel={requestCancel} onSave={handleSave} />
       )}
 
       {confirm === 'discard' && (

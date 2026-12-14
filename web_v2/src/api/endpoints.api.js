@@ -13,6 +13,10 @@ export const endpointsApi = {
   setParams: (id, params) => apiClient.put(`/endpoints/${id}/params`, { params }),
   /** Remplace les exemples d'un endpoint */
   setExamples: (id, examples) => apiClient.put(`/endpoints/${id}/examples`, { examples }),
+  /** Soumet une fiche complétée pour relecture */
+  submit: (id) => apiClient.post(`/endpoints/${id}/submit`),
+  /** Publie une fiche relue */
+  publish: (id, data = {}) => apiClient.post(`/endpoints/${id}/publish`, data),
   /** Supprime un endpoint */
   delete: (id) => apiClient.delete(`/endpoints/${id}`),
   /** Arborescence complète de documentation : projets > sections > endpoints */

@@ -1,7 +1,7 @@
 import EditActions from './EditActions';
 
 /** Barre flottante affichée quand les boutons de l'en-tête sont hors de l'écran. */
-export default function FloatingSaveBar({ dirty, errorCount, onCancel, onSave }) {
+export default function FloatingSaveBar({ dirty, errorCount, saving, onCancel, onSave }) {
   return (
     <div className="sticky bottom-4 z-30 flex justify-center">
       <div className="floating">
@@ -19,7 +19,7 @@ export default function FloatingSaveBar({ dirty, errorCount, onCancel, onSave })
                   ? 'Modifications non enregistrées'
                   : 'Aucune modification'}
             </p>
-            <EditActions dirty={dirty} onCancel={onCancel} onSave={onSave} />
+            <EditActions dirty={dirty} saving={saving} onCancel={onCancel} onSave={onSave} />
           </div>
         </div>
       </div>

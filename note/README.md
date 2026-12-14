@@ -7,6 +7,8 @@ Le projet comprend trois composants distincts exécutables manuellement sans Doc
 - **Frontend v1 (`web/`)** : React 18 + Vite + TypeScript (Port `5173`), connecté à l'API backend
 - **Frontend v2 (`web_v2/`)** : React 19 + Tailwind CSS + Vite (Port `5174`), refonte UI **100% statique** avec données fictives (mock data), sans aucun appel API
 
+Pour tester le portail avec le dépôt NestJS de test relié à GitHub, suivre le [guide de test de bout en bout de l'application NestJS](./GUIDE_TEST_E2E_APP_NESTJS.md).
+
 ---
 
 ## 1. Prérequis système

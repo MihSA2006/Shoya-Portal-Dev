@@ -25,6 +25,8 @@
 node_modules/
 web/
 api/
+# The root `api/` rule also matches the frontend's API source folder.
+!web_v2/src/api/
 .pnp
 .pnp.js
 .yarn/install-state.gz

@@ -265,6 +265,22 @@ const useTasks = () => {
     return normalized;
   }, [projects, users, cycles]);
 
+  const addCycle = useCallback(async (data) => {
+    const created = await tasksApi.createCycle({
+      startDate: data.startDate,
+      endDate: data.endDate,
+      goal: data.goal?.trim() || undefined,
+    });
+    setCycles((prev) => [created, ...prev].sort((a, b) => b.number - a.number));
+
+    const now = Date.now();
+    const startsAt = new Date(created.startDate).getTime();
+    const endsAt = new Date(created.endDate).getTime();
+    if (startsAt <= now && endsAt >= now) setCurrentCycle(created);
+
+    return created;
+  }, []);
+
   // Mettre à jour une tâche
   const updateTask = useCallback(async (idOrCode, patch) => {
     const task = tasks.find((t) => t.id === idOrCode || t.code === idOrCode || t.key === idOrCode);
@@ -380,6 +396,7 @@ const useTasks = () => {
     error,
     refreshTasks: loadAll,
     addTask,
+    addCycle,
     updateTask,
     move,
     deleteTask,

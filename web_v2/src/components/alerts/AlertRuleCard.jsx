@@ -10,7 +10,7 @@ import { SEVERITY_OPTIONS, CHANNELS } from '../../constants/alerts';
  * globalChannels : canaux globaux { portal, email, digest }
  * onChange(patch): met à jour la règle
  */
-export default function AlertRuleCard({ rule, value, globalChannels, onChange }) {
+export default function AlertRuleCard({ rule, value, onChange }) {
   const RuleIcon = rule.icon;
   const severity = SEVERITY_OPTIONS.find((s) => s.value === value.severity) ?? SEVERITY_OPTIONS[0];
   const SeverityIcon = severity.icon;
@@ -80,8 +80,7 @@ export default function AlertRuleCard({ rule, value, globalChannels, onChange })
                 {CHANNELS.map((c) => (
                   <Checkbox
                     key={c.key}
-                    checked={value.channels[c.key] && globalChannels[c.key]}
-                    disabled={!globalChannels[c.key]}
+                    checked={value.channels[c.key]}
                     onChange={(checked) => onChange({ channels: { ...value.channels, [c.key]: checked } })}
                   >
                     {c.label}

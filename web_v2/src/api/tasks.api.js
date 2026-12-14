@@ -22,6 +22,8 @@ export const tasksApi = {
   cycles: () => apiClient.get('/cycles'),
 
   currentCycle: () => apiClient.get('/cycles/current'),
+
+  createCycle: (data) => apiClient.post('/cycles', data),
 };
 
 export default tasksApi;

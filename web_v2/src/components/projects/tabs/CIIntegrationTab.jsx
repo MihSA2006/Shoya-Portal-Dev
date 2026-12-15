@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Download, Eye, EyeOff, FileCode2 } from 'lucide-react';
 import CodeBlock from '../../ui/CodeBlock.jsx';
-import workflowTemplate from '../../../../../ci/portail-dev.yml?raw';
-import openApiTemplate from '../../../../../ci/export-openapi.ts?raw';
+import workflowTemplate from '../../../ci/portail-dev.yml?raw';
+import openApiTemplate from '../../../ci/export-openapi.ts?raw';
 
 const FILES = [
   {

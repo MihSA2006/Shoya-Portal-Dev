@@ -1,6 +1,6 @@
 import {
   Crown, ShieldCheck, Users, Code2, BookOpen, Eye, UserCog, FileText, Layers, CheckSquare,
-  CalendarOff, Bell, ScrollText, LayoutDashboard, GitBranch, Settings, Lock, Download, RefreshCw,
+  CalendarOff, ScrollText, LayoutDashboard, GitBranch, Settings, Download, RefreshCw,
 } from 'lucide-react';
 
 /* ───────── Rôles système ───────── */
@@ -50,11 +50,11 @@ export const MODULES = [
   {
     id: 'roles', label: 'Gestion des rôles & permissions', short: 'Rôles', icon: UserCog, resource: 'Rôle',
     permissions: [
-      P('roles.view',        'Voir les rôles',                                         'SAMDCR'),
+      P('roles.list',        'Lister les rôles',                                      'SAMDCR'),
+      P('roles.read',        'Consulter les permissions d’un rôle',                  'SAMDCR'),
       P('roles.create',      'Créer un rôle',                                          'SA',     'critical', 'Permet de créer de nouveaux rôles applicatifs.'),
-      P('roles.update',      'Modifier un rôle',                                       'SA',     'critical'),
+      P('roles.manage',      'Modifier les rôles et leurs permissions',               'SA',     'critical'),
       P('roles.delete',      'Supprimer un rôle',                                      'S',      'critical'),
-      P('roles.permissions', 'Attribuer des permissions à un rôle',                    'SA',     'critical', 'Permet de modifier les permissions accordées à chaque rôle.'),
     ],
   },
   {

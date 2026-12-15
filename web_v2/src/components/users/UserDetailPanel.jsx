@@ -3,7 +3,17 @@ import { AlertTriangle, Ban, Check, KeyRound, ShieldCheck, ShieldOff, UserCheck,
 import { ROLES } from '../../constants/roles';
 
 /** Right-side panel for a user's role, permissions, and account status. */
-export default function UserDetailPanel({ user, onDisable, onReactivate, onResetPassword, onReset2fa, onCancel }) {
+export default function UserDetailPanel({
+  user,
+  canUpdate = true,
+  canResetPassword = true,
+  canReset2fa = true,
+  onDisable,
+  onReactivate,
+  onResetPassword,
+  onReset2fa,
+  onCancel,
+}) {
   const role = ROLES[user.role];
   const RoleIcon = role.icon;
   const [confirmed, setConfirmed] = useState(false);
@@ -50,7 +60,7 @@ export default function UserDetailPanel({ user, onDisable, onReactivate, onReset
       </section>
 
       {/* Compte déjà désactivé → réactivation */}
-      {inactive ? (
+      {canUpdate && (inactive ? (
         <section className="cut-frame [--frame-bg:var(--surface)]">
           <div className="p-5">
             <h2 className="font-display text-lg font-semibold text-[var(--text)]">Compte désactivé</h2>
@@ -119,19 +129,19 @@ export default function UserDetailPanel({ user, onDisable, onReactivate, onReset
             </div>
           </div>
         </section>
-      )}
+      ))}
 
-      <section className="cut-frame [--frame-bg:var(--surface)]">
+      {(canResetPassword || canReset2fa) && <section className="cut-frame [--frame-bg:var(--surface)]">
         <div className="space-y-3 p-5">
           <h2 className="font-display text-lg font-semibold text-[var(--text)]">Sécurité du compte</h2>
-          <button
+          {canResetPassword && <button
             type="button"
             onClick={() => onResetPassword(user.id)}
             className="flex h-10 w-full items-center justify-center gap-2 border border-[var(--border-strong)] px-3 text-sm text-[var(--text-soft)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
             <KeyRound size={16} /> Réinitialiser le mot de passe
-          </button>
-          {user.twoFactor && (
+          </button>}
+          {canReset2fa && user.twoFactor && (
             <button
               type="button"
               onClick={() => onReset2fa(user.id)}
@@ -141,7 +151,7 @@ export default function UserDetailPanel({ user, onDisable, onReactivate, onReset
             </button>
           )}
         </div>
-      </section>
+      </section>}
     </aside>
   );
 }

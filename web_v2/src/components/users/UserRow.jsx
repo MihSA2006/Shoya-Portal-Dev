@@ -16,7 +16,7 @@ const MenuItem = ({ icon: Icon, onClick, danger, children }) => (
   </li>
 );
 
-export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, onToggle, onView, onEdit, onDisable }) {
+export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, canEdit = true, canDisable = true, onToggle, onView, onEdit, onDisable }) {
   const active = user.status === 'active';
   const hideWhenPanel = panelOpen ? 'hidden 2xl:table-cell' : '';
 
@@ -102,15 +102,17 @@ export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, on
 
       {isAdmin && <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-end gap-1.5">
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={`Modifier le compte de ${user.name}`}
-            title="Modifier le compte"
-            className="grid h-9 w-9 place-items-center border border-[var(--border-strong)] text-[var(--text-soft)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-          >
-            <Pencil size={16} />
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`Modifier le compte de ${user.name}`}
+              title="Modifier le compte"
+              className="grid h-9 w-9 place-items-center border border-[var(--border-strong)] text-[var(--text-soft)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Pencil size={16} />
+            </button>
+          )}
 
           <Popover
             width="w-56"
@@ -124,8 +126,8 @@ export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, on
             {({ close }) => (
               <ul className="py-1">
                 <MenuItem icon={Eye} onClick={() => { close(); onView(); }}>Voir le détail</MenuItem>
-                <MenuItem icon={Pencil} onClick={() => { close(); onEdit(); }}>Modifier le compte</MenuItem>
-                {active && (
+                {canEdit && <MenuItem icon={Pencil} onClick={() => { close(); onEdit(); }}>Modifier le compte</MenuItem>}
+                {canDisable && active && (
                   <MenuItem icon={Ban} danger onClick={() => { close(); onDisable(); }}>Désactiver le compte</MenuItem>
                 )}
               </ul>

@@ -51,11 +51,11 @@ export const PAGES = [
     name: 'Administration',
     icon: Users,
     children: [
-      { path: '/administration/users', name: 'Utilisateurs', title: `Utilisateurs | ${SUFFIX}`, element: <AdminUsers /> },
+      { path: '/administration/users', name: 'Utilisateurs', title: `Utilisateurs | ${SUFFIX}`, element: <AdminUsers />, access: { roles: ['ADMIN'] } },
       { path: '/administration/projects', name: 'Projets', title: `Projets | ${SUFFIX}`, element: <AdminProjects /> },
       { path: '/administration/alert-thresholds', name: "Seuils d'alerte", title: `Seuils d'alerte | ${SUFFIX}`, element: <AdminAlertThresholds /> },
-      { path: '/administration/audit-log', name: "Journal d'audit", title: `Journal d'audit | ${SUFFIX}`, element: <AdminAuditLog /> },
-      { path: '/administration/role-permission-management', name: "Gestion des rôles et autorisations", title: `Rôles & autorisations | ${SUFFIX}`, element: <Permissions /> },
+      { path: '/administration/audit-log', name: "Journal d'audit", title: `Journal d'audit | ${SUFFIX}`, element: <AdminAuditLog />, access: { roles: ['ADMIN'] } },
+      { path: '/administration/role-permission-management', name: "Gestion des rôles et autorisations", title: `Rôles & autorisations | ${SUFFIX}`, element: <Permissions />, access: { roles: ['ADMIN'], permissions: ['roles.list'] } },
     ],
   },
   { path: '/settings', name: 'Paramètres', title: `Paramètres | ${SUFFIX}`, icon: Settings, element: <SettingsPage />, disabled: true },
@@ -64,11 +64,11 @@ export const PAGES = [
 /** Routes absentes du menu (pages dynamiques). */
 const HIDDEN_ROUTES = [
   { path: '/tasks/:taskKey', title: `Détail de la tâche | ${SUFFIX}`, element: <TaskDetail /> },
-  { path: '/endpoints/new', title: `Créer un endpoint | ${SUFFIX}`, element: <EndpointCreate /> },
+  { path: '/endpoints/new', title: `Créer un endpoint | ${SUFFIX}`, element: <EndpointCreate />, access: { permissions: ['endpoints.create'] } },
   // /guides/new : compatibilité du lien de création du WorkspaceSidebar.
   { path: '/guides/new', element: <Navigate to="/guides" replace /> },
-  { path: '/guides/:projectTag/:guideTag', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor /> },
-  { path: '/guides/:legacyGuideId', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor /> },
+  { path: '/guides/:projectTag/:guideTag', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor />, access: { permissions: ['guides.update'] } },
+  { path: '/guides/:legacyGuideId', title: `Éditeur de guide | ${SUFFIX}`, element: <GuideEditor />, access: { permissions: ['guides.update'] } },
   { path: '/documentation/:projectSlug/*', title: `Documentation | ${SUFFIX}`, element: <DocumentationProject /> },
 ];
 

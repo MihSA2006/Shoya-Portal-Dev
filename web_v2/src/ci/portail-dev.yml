@@ -1,0 +1,40 @@
+# À copier dans chaque dépôt de projet : .github/workflows/portail-dev.yml
+# Secret requis dans le dépôt : PORTAIL_TOKEN (Administration > Projets et GitHub > Brancher GitHub)
+# Variable requise : PORTAIL_URL (ex. https://dev.shoya.mg)
+name: Portail Dev Shoya
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  nom-de-branche:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier le code de tâche dans le nom de branche
+        run: |
+          curl -fsS -G "${{ vars.PORTAIL_URL }}/api/integrations/branch-check" \
+            --data-urlencode "branch=${{ github.head_ref }}" \
+            -H "X-Project-Token: ${{ secrets.PORTAIL_TOKEN }}" \
+            || { echo "::error::La branche doit commencer par un code de tâche du portail, ex. NOVA-12-description"; exit 1; }
+
+  swagger:
+    # Placez ce job après votre déploiement en production (needs: deploy)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Générer le Swagger depuis le code NestJS
+        run: npx ts-node --transpile-only scripts/export-openapi.ts
+      - name: Envoyer au portail
+        run: |
+          curl -fsS -X POST "${{ vars.PORTAIL_URL }}/api/integrations/openapi?environment=production&commit=${{ github.sha }}" \
+            -H "X-Project-Token: ${{ secrets.PORTAIL_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            --data-binary @openapi.json

@@ -10,7 +10,7 @@ const AbsenceRequests = ({ rows, filters, employees, onFilter, onReset, onExport
           <h2 id="requests-title" className="font-display text-xl font-semibold">Demandes d'absence</h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">Consultez les demandes soumises et suivez leur validation.</p>
         </div>
-        <ExportMenu onExport={onExport} />
+        {onExport && <ExportMenu onExport={onExport} />}
       </div>
       <RequestsFilters filters={filters} employees={employees} onChange={onFilter} onReset={onReset} />
     </div>

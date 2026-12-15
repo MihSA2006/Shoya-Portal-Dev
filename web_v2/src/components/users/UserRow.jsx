@@ -16,21 +16,38 @@ const MenuItem = ({ icon: Icon, onClick, danger, children }) => (
   </li>
 );
 
-export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, canEdit = true, canDisable = true, onToggle, onView, onEdit, onDisable }) {
+export default function UserRow({
+  user,
+  selected,
+  panelOpen,
+  dropUp,
+  canView = true,
+  canEdit = false,
+  canDisable = false,
+  canResetPassword = false,
+  canReset2fa = false,
+  showExtendedInfo = false,
+  onToggle,
+  onView,
+  onEdit,
+  onDisable,
+  onResetPassword,
+  onReset2fa,
+}) {
   const active = user.status === 'active';
   const hideWhenPanel = panelOpen ? 'hidden 2xl:table-cell' : '';
 
   return (
     <tr
-      tabIndex={isAdmin ? 0 : undefined}
-      onClick={isAdmin ? onToggle : undefined}
+      tabIndex={canView ? 0 : undefined}
+      onClick={canView ? onToggle : undefined}
       onKeyDown={(e) => {
-        if (isAdmin && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+        if (canView && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onToggle();
         }
       }}
-      className={`${isAdmin ? 'cursor-pointer' : ''} border-b border-[var(--border)] transition-colors last:border-0 ${
+      className={`${canView ? 'cursor-pointer' : ''} border-b border-[var(--border)] transition-colors last:border-0 ${
         selected ? 'bg-[var(--accent-tint)] shadow-[inset_3px_0_0_var(--accent)]' : 'hover:bg-[var(--surface-2)]'
       }`}
     >
@@ -59,13 +76,13 @@ export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, ca
         </div>
       </td>
 
-      {isAdmin && <td className={`px-4 py-3 text-sm text-[var(--text-soft)] ${hideWhenPanel}`}>{user.email}</td>}
+      {showExtendedInfo && <td className={`px-4 py-3 text-sm text-[var(--text-soft)] ${hideWhenPanel}`}>{user.email}</td>}
 
       <td className="px-4 py-3"><RoleBadge role={user.role} /></td>
 
-      {isAdmin && <td className={`px-4 py-3 text-sm text-[var(--text-soft)] ${hideWhenPanel}`}>{user.projects}</td>}
+      {showExtendedInfo && <td className={`px-4 py-3 text-sm text-[var(--text-soft)] ${hideWhenPanel}`}>{user.projects}</td>}
 
-      {isAdmin && <td className="px-4 py-3">
+      {showExtendedInfo && <td className="px-4 py-3">
         <div className="flex items-center gap-2">
           <span
             className={`grid h-7 w-7 place-items-center border ${
@@ -98,9 +115,9 @@ export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, ca
         </span>
       </td>
 
-      {isAdmin && <td className="px-4 py-3 text-sm text-[var(--text-soft)]">{user.lastActivity}</td>}
+      {showExtendedInfo && <td className="px-4 py-3 text-sm text-[var(--text-soft)]">{user.lastActivity}</td>}
 
-      {isAdmin && <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-end gap-1.5">
           {canEdit && (
             <button
@@ -125,16 +142,18 @@ export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, ca
           >
             {({ close }) => (
               <ul className="py-1">
-                <MenuItem icon={Eye} onClick={() => { close(); onView(); }}>Voir le détail</MenuItem>
+                {canView && <MenuItem icon={Eye} onClick={() => { close(); onView(); }}>Voir le détail</MenuItem>}
                 {canEdit && <MenuItem icon={Pencil} onClick={() => { close(); onEdit(); }}>Modifier le compte</MenuItem>}
                 {canDisable && active && (
                   <MenuItem icon={Ban} danger onClick={() => { close(); onDisable(); }}>Désactiver le compte</MenuItem>
                 )}
+                {canResetPassword && <MenuItem icon={ShieldCheck} onClick={() => { close(); onResetPassword(); }}>Réinitialiser le mot de passe</MenuItem>}
+                {canReset2fa && user.twoFactor && <MenuItem icon={ShieldOff} onClick={() => { close(); onReset2fa(); }}>Réinitialiser la 2FA</MenuItem>}
               </ul>
             )}
           </Popover>
         </div>
-      </td>}
+      </td>
     </tr>
   );
 }

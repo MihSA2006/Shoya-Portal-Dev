@@ -18,6 +18,7 @@ import QuickChips from '../components/endpoints/QuickChips';
 import WorkspaceSidebar from '../components/endpoints/WorkspaceSidebar';
 import { ActivityEntrySkeleton } from '../components/ui/LoadingSkeleton';
 import useInitialSkeleton from '../hooks/useInitialSkeleton';
+import usePermissions from '../hooks/usePermissions';
 
 const FILTER_PARAMS = ['q', 'project', 'method', 'status', 'section', 'version', 'owner', 'doc', 'reviewState', 'recent'];
 
@@ -63,6 +64,8 @@ const writeFilters = (params, filters, projects) => {
 
 /** Saisie : espace endpoints (sidebar du workspace + liste globale de tous les endpoints). */
 const ActivityEntry = () => {
+  const { can } = usePermissions();
+  const canCreateEndpoint = can('endpoints.create');
   const skeletonLoading = useInitialSkeleton();
   const { projects, loading: projectsLoading } = useProjects();
   const { getCategories, loading: endpointsLoading } = useEndpoints();
@@ -113,11 +116,11 @@ const ActivityEntry = () => {
         filters={filters}
         onFilter={patchFilters}
         onCreate={create}
-        canCreate={projects.length > 0}
+        canCreate={canCreateEndpoint && projects.length > 0}
       />
 
       <div className="min-w-0 space-y-5 lg:flex lg:min-h-0 lg:flex-col">
-        <EndpointsHeader online={online} onCreate={create} canCreate={projects.length > 0} />
+        <EndpointsHeader onCreate={create} online={online} canCreate={canCreateEndpoint && projects.length > 0} />
         <EndpointStats stats={stats} />
 
         <EndpointsToolbar

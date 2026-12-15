@@ -11,7 +11,6 @@ import { ROLES, ROLE_OPTIONS } from '../../constants/roles';
 import { AdminUsersSkeleton } from '../../components/ui/LoadingSkeleton';
 import { useRealtimeEvent } from '../../hooks/useRealtime';
 import { usersApi } from '../../api';
-import { useAuth } from '../../context/authContext';
 import { useToast } from '../../context/toastContext';
 import usePermissions from '../../hooks/usePermissions';
 
@@ -48,15 +47,15 @@ const normalizeUser = (user) => {
 const toApiRole = (role) => ROLE_TO_API[role] ?? role;
 
 const Users = () => {
-  const { user: currentUser } = useAuth();
   const { can } = usePermissions();
   const toast = useToast();
-  const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'admin';
+  const canViewUsers = can('users.view');
   const canCreateUser = can('users.create');
   const canUpdateUser = can('users.update');
   const canResetPassword = can('users.reset_password');
   const canReset2fa = can('users.reset_2fa');
   const [users, setUsers] = useState([]);
+  const hasDetailedUserData = users.length > 0 && users.every((item) => item.email != null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -193,7 +192,7 @@ const Users = () => {
 
   return (
     <div className="page-content-enter space-y-5">
-      <div className={`grid gap-5 ${selected && isAdmin ? 'xl:grid-cols-[minmax(0,1fr)_21rem]' : ''}`}>
+      <div className={`grid gap-5 ${selected ? 'xl:grid-cols-[minmax(0,1fr)_21rem]' : ''}`}>
         <section className="cut-frame [--frame-bg:var(--surface)]">
           <div className="space-y-5 p-5">
             <header className="flex flex-wrap items-center justify-between gap-4">
@@ -204,13 +203,13 @@ const Users = () => {
                 <div>
                   <h1 className="font-display text-3xl font-semibold text-[var(--text)]">Utilisateurs</h1>
                   <p className="mt-1 text-sm text-[var(--text-muted)]">
-                    {isAdmin
+                    {canCreateUser || canUpdateUser
                       ? 'Gérez les membres de votre équipe, leurs rôles et leurs accès.'
                       : 'Consultez les membres de votre équipe et leurs rôles.'}
                   </p>
                 </div>
               </div>
-              {isAdmin && canCreateUser && (
+              {canCreateUser && (
                 <button
                   type="button"
                   onClick={() => setModal({ type: 'new' })}
@@ -221,21 +220,19 @@ const Users = () => {
               )}
             </header>
 
-            {isAdmin && (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5">
-                {stats.map(({ label, value, icon: Icon, tone }) => (
-                  <div key={label} data-tone={tone} className="cut-frame cut-sm [--frame-bg:var(--surface-2)]">
-                    <div className="flex items-center gap-3 px-4 py-3">
-                      <span className="tone-badge grid h-10 w-10 shrink-0 place-items-center"><Icon size={19} /></span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs text-[var(--text-muted)]">{label}</p>
-                        <p className="font-display text-xl font-semibold text-[var(--text)]">{value}</p>
-                      </div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5">
+              {stats.map(({ label, value, icon: Icon, tone }) => (
+                <div key={label} data-tone={tone} className="cut-frame cut-sm [--frame-bg:var(--surface-2)]">
+                  <div className="flex items-center gap-3 px-4 py-3">
+                    <span className="tone-badge grid h-10 w-10 shrink-0 place-items-center"><Icon size={19} /></span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs text-[var(--text-muted)]">{label}</p>
+                      <p className="font-display text-xl font-semibold text-[var(--text)]">{value}</p>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
 
             <div className="flex flex-wrap gap-3">
               <label className="cut-frame cut-sm flex h-11 min-w-[220px] flex-1 items-center gap-3 px-4">
@@ -257,13 +254,13 @@ const Users = () => {
                 <thead>
                   <tr className="border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
                     <th className="px-4 py-3.5 font-medium">Utilisateur</th>
-                    {isAdmin && <th className={`px-4 py-3.5 font-medium ${selected ? 'hidden 2xl:table-cell' : ''}`}>E-mail</th>}
+                    {hasDetailedUserData && <th className={`px-4 py-3.5 font-medium ${selected ? 'hidden 2xl:table-cell' : ''}`}>E-mail</th>}
                     <th className="px-4 py-3.5 font-medium">Rôle</th>
-                    {isAdmin && <th className={`px-4 py-3.5 font-medium ${selected ? 'hidden 2xl:table-cell' : ''}`}>Projets</th>}
-                    {isAdmin && <th className="px-4 py-3.5 font-medium">2FA</th>}
+                    {hasDetailedUserData && <th className={`px-4 py-3.5 font-medium ${selected ? 'hidden 2xl:table-cell' : ''}`}>Projets</th>}
+                    {hasDetailedUserData && <th className="px-4 py-3.5 font-medium">2FA</th>}
                     <th className="px-4 py-3.5 font-medium">Statut</th>
-                    {isAdmin && <th className="px-4 py-3.5 font-medium">Dernière connexion</th>}
-                    {isAdmin && <th className="px-4 py-3.5 text-right font-medium">Actions</th>}
+                    {hasDetailedUserData && <th className="px-4 py-3.5 font-medium">Dernière connexion</th>}
+                    <th className="px-4 py-3.5 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -272,15 +269,20 @@ const Users = () => {
                       key={item.id}
                       user={item}
                       selected={item.id === selectedId}
-                      panelOpen={!!selected && isAdmin}
+                      panelOpen={!!selected}
                       dropUp={index >= 3}
-                      isAdmin={isAdmin}
+                      canView={canViewUsers}
                       canEdit={canUpdateUser}
                       canDisable={canUpdateUser}
+                      canResetPassword={canResetPassword}
+                      canReset2fa={canReset2fa}
+                      showExtendedInfo={hasDetailedUserData}
                       onToggle={() => setSelectedId((id) => (id === item.id ? null : item.id))}
                       onView={() => setSelectedId(item.id)}
                       onEdit={() => setModal({ type: 'edit', id: item.id })}
                       onDisable={() => { setSelectedId(item.id); }}
+                      onResetPassword={() => setModal({ type: 'reset-password', id: item.id })}
+                      onReset2fa={() => setModal({ type: 'reset-2fa', id: item.id })}
                     />
                   ))}
                 </tbody>
@@ -322,7 +324,7 @@ const Users = () => {
           </div>
         </section>
 
-        {selected && isAdmin && (
+        {selected && (
           <UserDetailPanel
             key={selected.id}
             user={selected}
@@ -349,7 +351,7 @@ const Users = () => {
         </div>
       </footer>
 
-      {modal?.type === 'new' && isAdmin && canCreateUser && <NewAccountModal onClose={() => setModal(null)} onCreate={createUser} />}
+      {modal?.type === 'new' && canCreateUser && <NewAccountModal onClose={() => setModal(null)} onCreate={createUser} />}
       {editing && canUpdateUser && (
         <UpdateAccountModal
           user={editing}

@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import NewTaskModal from '../components/tasks/NewTaskModal';
 import NewCycleModal from '../components/tasks/NewCycleModal';
 import TaskBoard from '../components/tasks/TaskBoard';
@@ -6,16 +6,18 @@ import TasksFilters from '../components/tasks/TasksFilters';
 import TasksHeader from '../components/tasks/TasksHeader';
 import { TASK_STATUSES } from '../constants/tasks';
 import { useTasksContext } from '../context/TasksContext';
-import { AuthContext } from '../context/authContext';
 import { useToast } from '../context/toastContext';
 import { filterTasks } from '../utils/tasks';
 import { TasksSkeleton } from '../components/ui/LoadingSkeleton';
+import usePermissions from '../hooks/usePermissions';
 
 const Tasks = () => {
-  const { user } = useContext(AuthContext);
+  const { can } = usePermissions();
   const toast = useToast();
-  const isAdmin = user?.role === 'ADMIN' || user?.role === 'super_admin';
-  const canCreateCycle = user?.role === 'ADMIN' || user?.role === 'LEAD';
+  const canCreateTask = can('tasks.create');
+  const canUpdateTask = can('tasks.update');
+  const canDeleteTask = can('tasks.delete');
+  const canCreateCycle = can('cycles.create');
 
   const {
     tasks,
@@ -75,8 +77,8 @@ const Tasks = () => {
   }, [cycles, effectiveCycleId, currentCycle]);
 
   const handleMove = async (dragId, targetStatus, beforeId) => {
-    if (!isAdmin) {
-      toast.error('Seul un administrateur peut modifier manuellement le statut des tâches.');
+    if (!canUpdateTask) {
+      toast.error('Vous ne disposez pas de la permission de modifier les tâches.');
       return;
     }
     try {
@@ -88,6 +90,10 @@ const Tasks = () => {
   };
 
   const handleDelete = async (code) => {
+    if (!canDeleteTask) {
+      toast.error('Vous ne disposez pas de la permission de supprimer les tâches.');
+      return;
+    }
     try {
       await deleteTask(code);
       toast.success(`Tâche ${code} supprimée avec succès.`);
@@ -139,7 +145,7 @@ const Tasks = () => {
         filters={filters}
         onChange={(key, value) => setFilters((prev) => ({ ...prev, [key]: value }))}
         onReset={resetFilters}
-        onCreate={() => setCreating(true)}
+        onCreate={canCreateTask ? () => setCreating(true) : undefined}
         onCreateCycle={canCreateCycle ? () => setCreatingCycle(true) : undefined}
         projects={projects}
         users={users}
@@ -150,13 +156,14 @@ const Tasks = () => {
       <TaskBoard
         tasks={visibleTasks}
         statuses={columns}
-        canDrag={isAdmin}
+        canMove={canUpdateTask}
+        canDelete={canDeleteTask}
         onMove={handleMove}
         onDelete={handleDelete}
         onRead={markRead}
       />
 
-      {creating && (
+      {creating && canCreateTask && (
         <NewTaskModal
           defaults={defaults}
           onClose={() => setCreating(false)}

@@ -9,6 +9,7 @@ import CreateRoleModal from '../components/permissions/CreateRoleModal';
 import ManageRolesModal from '../components/permissions/ManageRolesModal';
 import PermissionSaveBar from '../components/permissions/PermissionSaveBar';
 import usePermissionMatrix from '../hooks/usePermissionMatrix';
+import usePermissions from '../hooks/usePermissions';
 import { MODULES, PERMISSIONS } from '../constants/permissions';
 import {
   computeStats, countViews, filterPermissions, groupByModule, roleGrantCount,
@@ -18,7 +19,11 @@ const DEFAULT_FILTERS = { query: '', moduleId: '', roleId: '', access: '', risk:
 
 const Permissions = () => {
   const rbac = usePermissionMatrix();
+  const { can } = usePermissions();
   const { roles, matrix, meta, changed, loading, saving, error } = rbac;
+  const canCreateRole = can('roles.create');
+  const canManageRoles = can('roles.manage');
+  const canDeleteRole = can('roles.delete');
 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   // Par défaut, seul le premier module est développé
@@ -135,6 +140,8 @@ const Permissions = () => {
             roles={roles}
             counts={roleCounts}
             selectedId={filters.roleId}
+            canCreate={canCreateRole}
+            canDelete={canDeleteRole}
             onSelect={(roleId) => changeFilters({ roleId })}
             onCreate={() => setModal('create')}
             onManage={() => setModal('manage')}
@@ -163,6 +170,7 @@ const Permissions = () => {
               selectedCode={selectedCode}
               onSelect={selectPermission}
               changedCodes={changed.codes}
+              canManage={canManageRoles}
               onToggle={rbac.setGrant}
               onToggleMany={rbac.setGrantMany}
             />
@@ -173,13 +181,14 @@ const Permissions = () => {
                 roles={roles}
                 matrix={matrix}
                 meta={meta}
+                canManage={canManageRoles}
                 onToggle={rbac.setGrant}
                 onClose={() => setSelectedCode(null)}
               />
             )}
           </div>
 
-          {changed.cells > 0 && (
+          {canManageRoles && changed.cells > 0 && (
             <PermissionSaveBar
               count={changed.cells}
               onReset={rbac.reset}
@@ -188,13 +197,14 @@ const Permissions = () => {
             />
           )}
 
-          {modal === 'create' && (
+          {modal === 'create' && canCreateRole && (
             <CreateRoleModal roles={roles} onClose={() => setModal(null)} onCreate={handleCreateRole} />
           )}
-          {modal === 'manage' && (
+          {modal === 'manage' && canDeleteRole && (
             <ManageRolesModal
               roles={roles}
               counts={roleCounts}
+              canDelete={canDeleteRole}
               onClose={() => setModal(null)}
               onDelete={handleDeleteRole}
             />

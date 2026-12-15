@@ -1,11 +1,9 @@
 import { Check, Loader2, Send } from 'lucide-react';
 
-const EDITORS = ['ADMIN', 'LEAD', 'DEV', 'DOC'];
-const PUBLISHERS = ['ADMIN', 'LEAD', 'DOC'];
-
 export default function EndpointReviewActions({
   endpoint,
-  role,
+  canSubmit = false,
+  canPublish = false,
   busy,
   message,
   error,
@@ -17,12 +15,10 @@ export default function EndpointReviewActions({
   const completeness = raw.completeness ?? 0;
   const missing = raw.missing ?? [];
   const isProduction = ['IN_PROD', 'DOCUMENTED'].includes(raw.status);
-  const canEdit = EDITORS.includes(role);
-  const canPublish = PUBLISHERS.includes(role);
   const complete = completeness === 100;
   const readyToPublish = complete && isProduction;
 
-  if (!canEdit && !canPublish) return null;
+  if (!canSubmit && !canPublish) return null;
 
   return (
     <section aria-label="Workflow documentaire" className="cut-frame space-y-3 p-4 [--frame-bg:var(--bg-elevated)]">
@@ -34,7 +30,7 @@ export default function EndpointReviewActions({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canEdit && reviewState !== 'IN_REVIEW' && reviewState !== 'PUBLISHED' && (
+          {canSubmit && reviewState !== 'IN_REVIEW' && reviewState !== 'PUBLISHED' && (
             <button type="button" className="btn btn-outline" onClick={onSubmit} disabled={busy || !complete}>
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               Soumettre pour relecture

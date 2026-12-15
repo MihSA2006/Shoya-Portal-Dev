@@ -12,7 +12,7 @@ import GithubTab from './tabs/GithubTab.jsx';
 import CIIntegrationTab from './tabs/CIIntegrationTab.jsx';
 
 /** Panneau de détail. Utiliser key={project.id} pour réinitialiser le brouillon à chaque projet. */
-const ProjectDetail = ({ project, onSave, onDelete }) => {
+const ProjectDetail = ({ project, canCreate = false, canUpdate = false, canDelete = false, onSave, onDelete }) => {
   const [draft, setDraft] = useState(project);
   const [tab, setTab] = useState('general');
   const [saved, setSaved] = useState(false);
@@ -27,6 +27,8 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
   };
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(project);
+  const isNew = Boolean(draft.isNew || String(draft.id).startsWith('new-'));
+  const canSave = isNew ? canCreate : canUpdate;
   const testResult = test.message || {
     loading: 'Vérification en cours...',
     ok: 'Connexion réussie : le dépôt est accessible.',
@@ -34,9 +36,9 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
   }[test.state];
 
   const save = async () => {
+    if (!canSave) return;
     try {
       setSaving(true);
-      const isNew = Boolean(draft.isNew || String(draft.id).startsWith('new-'));
       const savedProject = await onSave(draft);
       if (savedProject) {
         setDraft(savedProject);
@@ -66,9 +68,9 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
         </div>
 
         <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="animate-enter pt-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto" key={tab}>
-          {tab === 'general' && <GeneralTab draft={draft} onChange={change} />}
-          {tab === 'description' && <DescriptionTab draft={draft} onChange={change} />}
-          {tab === 'github' && <GithubTab draft={draft} onChange={change} />}
+          {tab === 'general' && <fieldset disabled={!canSave} className="contents"><GeneralTab draft={draft} onChange={change} /></fieldset>}
+          {tab === 'description' && <fieldset disabled={!canSave} className="contents"><DescriptionTab draft={draft} onChange={change} /></fieldset>}
+          {tab === 'github' && <fieldset disabled={!canSave} className="contents"><GithubTab draft={draft} onChange={change} /></fieldset>}
           {tab === 'ci' && <CIIntegrationTab project={draft} />}
         </div>
 
@@ -80,7 +82,7 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
               {testResult}
             </p>
           )}
-          <button
+          {canDelete && <button
             type="button"
             className="btn btn-outline !border-[var(--danger)] !bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] !text-[var(--danger)] hover:!bg-[var(--danger)] hover:!text-[var(--on-danger)]"
             onClick={() => setConfirmDelete(true)}
@@ -88,18 +90,18 @@ const ProjectDetail = ({ project, onSave, onDelete }) => {
           >
             <Trash2 size={16} />
             Supprimer
-          </button>
+          </button>}
           <button type="button" className="btn btn-outline" onClick={test.run} disabled={test.state === 'loading' || saving}>
             {test.state === 'loading' ? <Loader2 size={16} className="animate-spin" /> : <Link2 size={16} />}
             Tester la connexion GitHub
           </button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={saving || (!dirty && !saved)}>
+          {canSave && <button type="button" className="btn btn-primary" onClick={save} disabled={saving || (!dirty && !saved)}>
             {saving ? <Loader2 size={17} className="animate-spin" /> : saved && !dirty ? <Check size={17} /> : <Save size={17} />}
             {saving ? 'Enregistrement...' : saved && !dirty ? 'Modifications enregistrées' : 'Enregistrer'}
-          </button>
+          </button>}
         </footer>
       </section>
-      {confirmDelete && (
+      {canDelete && confirmDelete && (
         <Modal
           title="Supprimer le projet"
           description="Cette action est définitive et ne peut pas être annulée."

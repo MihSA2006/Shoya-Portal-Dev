@@ -104,7 +104,7 @@ const AbsenceDetail = ({ absence: a, startRejecting = false, onApprove, onReject
           </div>
         )}
 
-        {confirmDelete && (
+        {confirmDelete && onDelete && (
           <div className="space-y-3 border border-[var(--danger)] p-3">
             <p className="text-sm">Supprimer définitivement la demande {a.id} ?</p>
             <div className="grid grid-cols-2 gap-3">
@@ -116,21 +116,21 @@ const AbsenceDetail = ({ absence: a, startRejecting = false, onApprove, onReject
       </div>
 
       <div className="space-y-3 border-t border-[var(--border)] px-5 py-4">
-        {pending && !rejecting && (
-          <div className="grid grid-cols-2 gap-3">
-            <button className="btn btn-primary" type="button" onClick={() => onApprove(a.id)}><Check size={17} />Approuver</button>
-            <button className="btn btn-danger" type="button" onClick={() => setRejecting(true)}><X size={17} />Refuser</button>
+        {pending && !rejecting && (onApprove || onReject) && (
+          <div className={`grid gap-3 ${onApprove && onReject ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {onApprove && <button className="btn btn-primary" type="button" onClick={() => onApprove(a.id)}><Check size={17} />Approuver</button>}
+            {onReject && <button className="btn btn-danger" type="button" onClick={() => setRejecting(true)}><X size={17} />Refuser</button>}
           </div>
         )}
-        <div className={`grid gap-3 ${pending ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {pending && (
+        {(onEdit || onDelete) && <div className={`grid gap-3 ${pending && onEdit && onDelete ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {pending && onEdit && (
             <button className="btn btn-outline" type="button" onClick={() => onEdit(a.id)}><Pencil size={16} />Modifier</button>
           )}
-          <button className="btn btn-outline" type="button" onClick={() => setConfirmDelete(true)} disabled={confirmDelete}>
+          {onDelete && <button className="btn btn-outline" type="button" onClick={() => setConfirmDelete(true)} disabled={confirmDelete}>
             <Trash2 size={16} />
             {pending ? 'Supprimer' : "Supprimer l'absence"}
-          </button>
-        </div>
+          </button>}
+        </div>}
       </div>
     </div>
   );

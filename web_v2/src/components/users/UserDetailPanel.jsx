@@ -14,7 +14,13 @@ export default function UserDetailPanel({
   onReset2fa,
   onCancel,
 }) {
-  const role = ROLES[user.role];
+  const role = ROLES[user.role] ?? {
+    label: user.roleLabel ?? user.role ?? 'Utilisateur',
+    description: 'Rôle personnalisé',
+    tone: 'accent',
+    icon: ShieldCheck,
+    permissions: [],
+  };
   const RoleIcon = role.icon;
   const [confirmed, setConfirmed] = useState(false);
   const inactive = user.status === 'inactive';

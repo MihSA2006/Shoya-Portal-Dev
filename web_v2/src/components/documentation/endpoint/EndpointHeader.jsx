@@ -10,7 +10,7 @@ const ENV_TONES = { local: 'muted', staging: 'cyan', production: 'accent' };
 const EndpointHeader = ({
   project, endpoint, env, onEnv,
   editing = false, dirty = false, saved = false, saving = false, hasOverride = false,
-  onEdit, onCancel, onSave, onRestore,
+  canEdit = false, canRestore = false, onEdit, onCancel, onSave, onRestore,
 }) => {
   const available = ENVIRONMENTS.filter(({ key }) => project.environments[key]);
   const status = STATUS_META[endpoint.status];
@@ -70,7 +70,7 @@ const EndpointHeader = ({
             <EditActions dirty={dirty} saving={saving} onCancel={onCancel} onSave={onSave} />
           ) : (
             <>
-              {hasOverride && (
+              {hasOverride && canRestore && (
                 <button
                   type="button"
                   onClick={onRestore}
@@ -81,13 +81,13 @@ const EndpointHeader = ({
                   <RotateCcw size={17} />
                 </button>
               )}
-              <button
+              {canEdit && <button
                 type="button"
                 onClick={onEdit}
                 className="inline-flex h-9 items-center gap-2 border border-[var(--accent)] bg-[var(--accent-tint)] px-4 text-sm font-medium text-[var(--accent)] transition-colors hover:bg-[var(--surface-2)]"
               >
                 <Pencil size={15} /> Modifier
-              </button>
+              </button>}
             </>
           )}
         </div>

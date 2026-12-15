@@ -7,7 +7,16 @@ const clamp = (lines) => ({ display: '-webkit-box', WebkitLineClamp: lines, Webk
  * counts     : { [roleId]: nombre de permissions }
  * selectedId : rôle filtré ('' = tous) ; cliquer à nouveau retire le filtre
  */
-export default function RoleCards({ roles, counts, selectedId, onSelect, onCreate, onManage }) {
+export default function RoleCards({
+  roles,
+  counts,
+  selectedId,
+  canCreate = false,
+  canDelete = false,
+  onSelect,
+  onCreate,
+  onManage,
+}) {
   return (
     <section className="cut-frame [--frame-bg:var(--surface)]">
       <div className="p-5">
@@ -15,7 +24,8 @@ export default function RoleCards({ roles, counts, selectedId, onSelect, onCreat
           <h2 className="flex items-center gap-3 font-display text-lg font-semibold text-[var(--text)]">
             <Users size={22} className="text-[var(--accent)]" /> Rôles de l'application
           </h2>
-          <div className="flex items-center gap-3">
+          {(canCreate || canDelete) && <div className="flex items-center gap-3">
+            {canCreate && (
             <button
               type="button"
               onClick={onCreate}
@@ -23,6 +33,8 @@ export default function RoleCards({ roles, counts, selectedId, onSelect, onCreat
             >
               <Plus size={16} /> Créer un rôle
             </button>
+            )}
+            {canDelete && (
             <button
               type="button"
               onClick={onManage}
@@ -30,7 +42,8 @@ export default function RoleCards({ roles, counts, selectedId, onSelect, onCreat
             >
               <Settings size={16} /> Gérer les rôles
             </button>
-          </div>
+            )}
+          </div>}
         </header>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">

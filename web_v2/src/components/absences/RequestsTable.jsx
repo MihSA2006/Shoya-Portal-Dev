@@ -55,11 +55,11 @@ const RequestsTable = ({ rows, resetKey, onOpen, onApprove, onReject }) => {
                   <td className={TD}><StatusBadge status={a.status} /></td>
                   <td className={TD}>
                     <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {a.status === 'pending' && (
-                        <>
-                          <button className="btn btn-outline !h-8 px-3 text-xs" type="button" onClick={() => onApprove(a.id)}>Approuver</button>
-                          <button className="btn btn-danger !h-8 px-3 text-xs" type="button" onClick={() => onReject(a.id)}>Refuser</button>
-                        </>
+                      {a.status === 'pending' && onApprove && (
+                        <button className="btn btn-outline !h-8 px-3 text-xs" type="button" onClick={() => onApprove(a.id)}>Approuver</button>
+                      )}
+                      {a.status === 'pending' && onReject && (
+                        <button className="btn btn-danger !h-8 px-3 text-xs" type="button" onClick={() => onReject(a.id)}>Refuser</button>
                       )}
                       <button className="icon-btn !h-8 !w-8" type="button" onClick={() => onOpen(a.id)} aria-label={`Voir la demande ${a.id}`}>
                         <Eye size={16} />

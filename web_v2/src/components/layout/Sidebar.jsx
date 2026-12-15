@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { PAGES } from '../../constants/routes';
+import { useAuth } from '../../context/authContext';
+import { canAccess } from '../../utils/access';
 import DocsSubmenu from './DocsSubmenu';
 
 const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
@@ -9,6 +11,12 @@ const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
 export default function Sidebar({ open, onClose, collapsed, onToggleCollapse }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const visiblePages = PAGES
+    .map((page) => page.children
+      ? { ...page, children: page.children.filter((child) => canAccess(user, child.access)) }
+      : page)
+    .filter((page) => canAccess(user, page.access) && (!page.children || page.children.length > 0));
 
   const groupIsActive = (p) => pathname === p.path || pathname.startsWith(`${p.path}/`);
   const hasSubmenu = (p) => Boolean(p.children || p.submenu === 'projects');
@@ -68,8 +76,8 @@ export default function Sidebar({ open, onClose, collapsed, onToggleCollapse }) 
         <div className="h-full p-3 md:p-4 md:pr-2">
           <div className="cut-frame h-full flex flex-col">
             <nav className="sidebar-glow flex-1 flex flex-col gap-1.5 overflow-y-auto overflow-x-hidden p-3" aria-label="Navigation principale">
-              {PAGES.map((item) => {
-                const { path, name, icon: Icon, badge, children, submenu } = item;
+              {visiblePages.map((item) => {
+                const { path, name, icon: Icon, badge, submenu } = item;
 
                 /* ───── Group with sub-menu ───── */
                 if (hasSubmenu(item)) {
@@ -139,7 +147,7 @@ export default function Sidebar({ open, onClose, collapsed, onToggleCollapse }) 
                             <DocsSubmenu onNavigate={onClose} />
                           ) : (
                             <ul className="mt-1 ml-6 space-y-1 border-l border-[var(--border-strong)] pl-2">
-                              {children.map((child) => (
+                              {item.children.map((child) => (
                                 <li key={child.path}>
                                   <NavLink
                                     to={child.path}

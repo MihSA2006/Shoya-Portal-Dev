@@ -13,6 +13,7 @@ import { useRealtimeEvent } from '../../hooks/useRealtime';
 import { usersApi } from '../../api';
 import { useAuth } from '../../context/authContext';
 import { useToast } from '../../context/toastContext';
+import usePermissions from '../../hooks/usePermissions';
 
 const PAGE_SIZE = 8;
 const ROLE_FROM_API = { ADMIN: 'admin', LEAD: 'lead', DEV: 'developer', DOC: 'doc', READER: 'reader' };
@@ -48,8 +49,13 @@ const toApiRole = (role) => ROLE_TO_API[role] ?? role;
 
 const Users = () => {
   const { user: currentUser } = useAuth();
+  const { can } = usePermissions();
   const toast = useToast();
   const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'admin';
+  const canCreateUser = can('users.create');
+  const canUpdateUser = can('users.update');
+  const canResetPassword = can('users.reset_password');
+  const canReset2fa = can('users.reset_2fa');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -204,7 +210,7 @@ const Users = () => {
                   </p>
                 </div>
               </div>
-              {isAdmin && (
+              {isAdmin && canCreateUser && (
                 <button
                   type="button"
                   onClick={() => setModal({ type: 'new' })}
@@ -269,6 +275,8 @@ const Users = () => {
                       panelOpen={!!selected && isAdmin}
                       dropUp={index >= 3}
                       isAdmin={isAdmin}
+                      canEdit={canUpdateUser}
+                      canDisable={canUpdateUser}
                       onToggle={() => setSelectedId((id) => (id === item.id ? null : item.id))}
                       onView={() => setSelectedId(item.id)}
                       onEdit={() => setModal({ type: 'edit', id: item.id })}
@@ -318,6 +326,9 @@ const Users = () => {
           <UserDetailPanel
             key={selected.id}
             user={selected}
+            canUpdate={canUpdateUser}
+            canResetPassword={canResetPassword}
+            canReset2fa={canReset2fa}
             onDisable={(id) => setStatus(id, 'inactive')}
             onReactivate={(id) => setStatus(id, 'active')}
             onResetPassword={(id) => setModal({ type: 'reset-password', id })}
@@ -338,15 +349,15 @@ const Users = () => {
         </div>
       </footer>
 
-      {modal?.type === 'new' && <NewAccountModal onClose={() => setModal(null)} onCreate={createUser} />}
-      {editing && (
+      {modal?.type === 'new' && isAdmin && canCreateUser && <NewAccountModal onClose={() => setModal(null)} onCreate={createUser} />}
+      {editing && canUpdateUser && (
         <UpdateAccountModal
           user={editing}
           onClose={() => setModal(null)}
           onUpdate={(values) => updateUser(editing.id, values)}
         />
       )}
-      {(modal?.type === 'reset-password' || modal?.type === 'reset-2fa') && (
+      {((modal?.type === 'reset-password' && canResetPassword) || (modal?.type === 'reset-2fa' && canReset2fa)) && (
         <Modal
           title={modal.type === 'reset-password' ? 'Réinitialiser le mot de passe' : 'Réinitialiser la 2FA'}
           description={`Confirmez cette action pour ${users.find((item) => item.id === modal.id)?.name ?? 'cet utilisateur'}.`}

@@ -1,4 +1,4 @@
-import { Pencil, MoreVertical, Eye, Ban, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Pencil, MoreVertical, Eye, Ban, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import Popover from '../ui/Popover';
 import RoleBadge from './RoleBadge';
 
@@ -36,11 +36,12 @@ export default function UserRow({ user, selected, panelOpen, dropUp, isAdmin, on
     >
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
-          <img
-            src={`${import.meta.env.BASE_URL}profile.png`}
-            alt=""
-            className="h-10 w-10 shrink-0 border-radius-full border-[var(--border-strong)] object-cover"
-          />
+          <span
+            aria-hidden="true"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border-strong)] bg-[var(--accent-tint)] text-[var(--text-soft)]"
+          >
+            <UserRound size={20} strokeWidth={1.75} />
+          </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-[var(--text)]">{user.name}</p>
             {user.githubUsername && (

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { DOC_STATUS, LIFECYCLE } from '../../constants/endpointMeta';
+import { DOC_STATUS, LIFECYCLE, REVIEW_STATUS } from '../../constants/endpointMeta';
 import { formatAgo } from '../../utils/time';
 import DocProjectIcon from '../documentation/DocProjectIcon';
 import MethodBadge from '../documentation/MethodBadge';
@@ -22,6 +22,7 @@ const EndpointCardGrid = ({ rows }) => (
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusPill {...LIFECYCLE[r.lifecycle]} />
             <StatusPill {...DOC_STATUS[r.doc]} />
+            <StatusPill {...(REVIEW_STATUS[r.reviewState] ?? REVIEW_STATUS.unknown)} />
           </div>
           <div className="mt-3 flex items-center justify-between text-xs text-[var(--text-muted)]">
             <Owner handle={r.owner} />

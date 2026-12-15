@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { DOC_STATUS, LIFECYCLE } from '../../constants/endpointMeta';
+import { DOC_STATUS, LIFECYCLE, REVIEW_STATUS } from '../../constants/endpointMeta';
 import { ownerName } from '../../utils/endpointRegistry';
 import { formatAgo } from '../../utils/time';
 import CopyButton from '../ui/CopyButton';
@@ -8,7 +8,7 @@ import DocProjectIcon from '../documentation/DocProjectIcon';
 import MethodBadge from '../documentation/MethodBadge';
 import StatusPill from './StatusPill';
 
-const COLUMNS = ['Méthode', 'Endpoint', 'Projet', 'Section', 'Version', 'Statut', 'Documentation', 'Responsable', 'Mise à jour', 'Actions'];
+const COLUMNS = ['Méthode', 'Endpoint', 'Projet', 'Section', 'Version', 'Statut', 'Complétude', 'Relecture', 'Responsable', 'Mise à jour', 'Actions'];
 
 export const Owner = ({ handle }) => (
   <span className="flex items-center gap-2 whitespace-nowrap">
@@ -24,7 +24,7 @@ const EndpointTable = ({ rows, density }) => {
 
   return (
     <div className="overflow-x-auto lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-      <table className="w-full min-w-[1180px] text-left text-sm">
+      <table className="w-full min-w-[1280px] text-left text-sm">
         <thead>
           <tr className="border-b border-[var(--border)] text-xs text-[var(--text-soft)]">
             {COLUMNS.map((c, i) => (
@@ -52,6 +52,7 @@ const EndpointTable = ({ rows, density }) => {
               <td className={`px-3 ${pad} text-[var(--text-soft)]`}>{r.version || 'Non renseignée'}</td>
               <td className={`px-3 ${pad}`}><StatusPill {...LIFECYCLE[r.lifecycle]} /></td>
               <td className={`px-3 ${pad}`}><StatusPill {...DOC_STATUS[r.doc]} /></td>
+              <td className={`px-3 ${pad}`}><StatusPill {...(REVIEW_STATUS[r.reviewState] ?? REVIEW_STATUS.unknown)} /></td>
               <td className={`px-3 ${pad} text-[var(--text-soft)]`}><Owner handle={r.owner} /></td>
               <td className={`whitespace-nowrap px-3 ${pad} text-[var(--text-muted)]`}>{formatAgo(r.minutes)}</td>
               <td className={`px-3 ${pad}`}>

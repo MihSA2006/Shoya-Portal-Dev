@@ -19,7 +19,7 @@ import WorkspaceSidebar from '../components/endpoints/WorkspaceSidebar';
 import { ActivityEntrySkeleton } from '../components/ui/LoadingSkeleton';
 import useInitialSkeleton from '../hooks/useInitialSkeleton';
 
-const FILTER_PARAMS = ['q', 'project', 'method', 'status', 'section', 'version', 'owner', 'doc', 'recent'];
+const FILTER_PARAMS = ['q', 'project', 'method', 'status', 'section', 'version', 'owner', 'doc', 'reviewState', 'recent'];
 
 const readFilters = (params, projects) => {
   const requestedProject = params.get('project');
@@ -39,6 +39,7 @@ const readFilters = (params, projects) => {
     version: params.get('version') ?? 'all',
     owner: params.get('owner') ?? 'all',
     doc: params.get('doc') ?? 'all',
+    reviewState: params.get('reviewState') ?? 'all',
     recent: params.get('recent') === 'true',
   };
 };
@@ -52,7 +53,7 @@ const writeFilters = (params, filters, projects) => {
     const project = projects.find((item) => String(item.id) === filters.project);
     if (project) next.set('project', slugify(project.name));
   }
-  ['method', 'status', 'section', 'version', 'owner', 'doc'].forEach((key) => {
+  ['method', 'status', 'section', 'version', 'owner', 'doc', 'reviewState'].forEach((key) => {
     if (filters[key] !== INITIAL_FILTERS[key]) next.set(key, filters[key]);
   });
   if (filters.recent) next.set('recent', 'true');

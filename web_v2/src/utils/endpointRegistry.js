@@ -3,7 +3,7 @@ import { currentVersion } from './documentation';
 import { endpointPath } from './endpointLinks';
 
 export const INITIAL_FILTERS = {
-  query: '', project: 'all', method: 'all', status: 'all', section: 'all', version: 'all', owner: 'all', doc: 'all', recent: false,
+  query: '', project: 'all', method: 'all', status: 'all', section: 'all', version: 'all', owner: 'all', doc: 'all', reviewState: 'all', recent: false,
 };
 
 export const RECENT_MINUTES = 1440;
@@ -44,6 +44,7 @@ export const buildRegistry = (projects, getCategories) =>
         method: endpoint.method,
         path: endpoint.path,
         description: endpoint.name,
+        reviewState: endpoint.reviewState ?? 'DRAFT',
         project,
         tone: CARD_TONES[index % CARD_TONES.length],
         section: category.name,
@@ -59,11 +60,12 @@ export const filterRows = (rows, f) => {
     (r) =>
       (f.project === 'all' || String(r.project.id) === f.project) &&
       (f.method === 'all' || r.method === f.method) &&
-      (f.status === 'all' || r.lifecycle === f.status) &&
+      (f.status === 'all' || r.lifecycle === f.status || (f.status === 'production' && r.lifecycle === 'documented')) &&
       (f.section === 'all' || r.section === f.section) &&
       (f.version === 'all' || r.version === f.version) &&
       (f.owner === 'all' || r.owner === f.owner) &&
-      (f.doc === 'all' || (f.doc === 'todo' ? r.doc !== 'complete' : r.doc === f.doc)) &&
+      (f.doc === 'all' || (f.doc === 'todo' ? r.doc !== 'complete' : f.doc === 'review' ? r.reviewState === 'IN_REVIEW' : r.doc === f.doc)) &&
+      (f.reviewState === 'all' || r.reviewState === f.reviewState) &&
       (!f.recent || (r.minutes != null && r.minutes <= RECENT_MINUTES)) &&
       (!q || [r.path, r.description, r.project.name, r.section, r.id].some((v) => v.toLowerCase().includes(q)))
   );
@@ -84,10 +86,10 @@ export const computeStats = (rows) => {
   return {
     total: rows.length,
     projects: new Set(rows.map((r) => r.project.id)).size,
-    production: rows.filter((r) => r.lifecycle === 'production').length,
+    production: rows.filter((r) => ['production', 'documented'].includes(r.lifecycle)).length,
     complete,
     coverage: measured.length ? Math.round((complete / measured.length) * 100) : null,
-    attention: rows.filter((r) => r.doc !== 'complete').length,
+    attention: rows.filter((r) => r.doc !== 'complete' || r.reviewState !== 'PUBLISHED').length,
   };
 };
 

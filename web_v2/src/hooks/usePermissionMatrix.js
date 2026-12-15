@@ -72,15 +72,7 @@ export default function usePermissionMatrix() {
         }
       })
     );
-    useRealtimeEvent(
-    'role:updated',
-    () => {
-      if (!changed) reload();
-    },
-    200,
-  );
-
-  return { codes, cells };
+    return { codes, cells };
   }, [matrix, saved, roles]);
 
   // Métadonnées affichées : modifiées dans la session → « Vous », sinon dernier enregistrement
@@ -242,7 +234,7 @@ export default function usePermissionMatrix() {
   useRealtimeEvent(
     'role:updated',
     () => {
-      if (!changed) reload();
+      if (changed.cells === 0) reload();
     },
     200,
   );

@@ -10,3 +10,4 @@ export { default as guidesApi } from './guides.api';
 export { default as endpointsApi } from './endpoints.api';
 export { default as dashboardApi } from './dashboard.api';
 export { default as alertsApi } from './alerts.api';
+export { default as reportsApi } from './reports.api';

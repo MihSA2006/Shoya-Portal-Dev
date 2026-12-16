@@ -5,8 +5,13 @@ import ProjectList from '../../components/projects/ProjectList';
 import ProjectDetail from '../../components/projects/ProjectDetail';
 import { AdminProjectsSkeleton } from '../../components/ui/LoadingSkeleton';
 import useInitialSkeleton from '../../hooks/useInitialSkeleton';
+import usePermissions from '../../hooks/usePermissions';
 
 const Projects = () => {
+  const { can } = usePermissions();
+  const canCreateProject = can('projects.create');
+  const canUpdateProject = can('projects.update');
+  const canDeleteProject = can('projects.delete');
   const loadingSkeleton = useInitialSkeleton();
   const { projects, loading: projectsLoading, addProject, saveProject, deleteProject } = useProjects();
   const [selectedId, setSelectedId] = useState(null);
@@ -56,15 +61,25 @@ const Projects = () => {
           <h1 className="font-display text-3xl font-semibold">Projets</h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">Gérez et configurez vos projets.</p>
         </div>
-        <button type="button" onClick={add} className="btn btn-primary">
-          <Plus size={17} /> Ajouter un projet
-        </button>
+        {canCreateProject && (
+          <button type="button" onClick={add} className="btn btn-primary">
+            <Plus size={17} /> Ajouter un projet
+          </button>
+        )}
       </header>
 
       <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)]">
         <ProjectList projects={projects} selectedId={selected?.id} onSelect={setSelectedId} />
         {selected ? (
-          <ProjectDetail key={selected.id} project={selected} onSave={handleSave} onDelete={remove} />
+          <ProjectDetail
+            key={selected.id}
+            project={selected}
+            canCreate={canCreateProject}
+            canUpdate={canUpdateProject}
+            canDelete={canDeleteProject}
+            onSave={handleSave}
+            onDelete={remove}
+          />
         ) : (
           <div className="cut-frame grid place-items-center p-12 text-center text-sm text-[var(--text-muted)]">
             Aucun projet disponible. Cliquez sur &quot;Ajouter un projet&quot; pour en créer un.

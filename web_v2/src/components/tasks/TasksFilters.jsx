@@ -75,10 +75,12 @@ const TasksFilters = ({
       />
 
       <div className="flex items-center gap-2">
-        <button className="btn btn-outline" type="button" onClick={onCreate}>
-          <CirclePlus size={18} />
-          Créer une tâche
-        </button>
+        {onCreate && (
+          <button className="btn btn-outline" type="button" onClick={onCreate}>
+            <CirclePlus size={18} />
+            Créer une tâche
+          </button>
+        )}
         {onCreateCycle && (
           <button className="btn btn-outline" type="button" onClick={onCreateCycle}>
             <CalendarPlus size={18} />

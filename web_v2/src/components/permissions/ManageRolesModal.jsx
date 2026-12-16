@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Loader2, Lock, Trash2 } from 'lucide-react';
+import { Lock, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
 import ConfirmModal from '../ui/ConfirmModal';
 
 /** Liste des rôles : les rôles système sont verrouillés, les rôles personnalisés peuvent être supprimés. */
-export default function ManageRolesModal({ roles, counts, onClose, onDelete }) {
+export default function ManageRolesModal({ roles, counts, canDelete = false, onClose, onDelete }) {
   const [pending, setPending] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -38,7 +38,7 @@ export default function ManageRolesModal({ roles, counts, onClose, onDelete }) {
                   <span className="inline-flex items-center gap-1.5 border border-[var(--border-strong)] px-2.5 py-1 text-xs text-[var(--text-muted)]">
                     <Lock size={12} /> Système
                   </span>
-                ) : (
+                ) : canDelete ? (
                   <button
                     type="button"
                     onClick={() => setPending(r)}
@@ -48,7 +48,7 @@ export default function ManageRolesModal({ roles, counts, onClose, onDelete }) {
                   >
                     <Trash2 size={16} />
                   </button>
-                )}
+                ) : null}
               </li>
             );
           })}

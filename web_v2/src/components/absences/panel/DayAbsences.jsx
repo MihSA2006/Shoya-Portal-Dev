@@ -26,9 +26,9 @@ const DayAbsences = ({ absences, onOpen, onCreate }) => (
         );
       })}
     </ul>
-    <div className="border-t border-[var(--border)] px-5 py-4">
+    {onCreate && <div className="border-t border-[var(--border)] px-5 py-4">
       <button className="btn btn-outline w-full" type="button" onClick={onCreate}><Plus size={17} />Déclarer une absence ce jour</button>
-    </div>
+    </div>}
   </div>
 );
 

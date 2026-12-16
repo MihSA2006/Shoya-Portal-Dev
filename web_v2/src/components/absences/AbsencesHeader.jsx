@@ -15,11 +15,13 @@ const AbsencesHeader = ({ onCreate, onExport }) => (
       </div>
     </div>
     <div className="flex items-center gap-3">
-      <button className="btn btn-primary" type="button" onClick={() => onCreate()}>
-        <Plus size={18} />
-        Déclarer une absence
-      </button>
-      <ExportMenu onExport={onExport} />
+      {onCreate && (
+        <button className="btn btn-primary" type="button" onClick={() => onCreate()}>
+          <Plus size={18} />
+          Déclarer une absence
+        </button>
+      )}
+      {onExport && <ExportMenu onExport={onExport} />}
     </div>
   </header>
 );

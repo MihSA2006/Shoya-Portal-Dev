@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ShieldX } from 'lucide-react';
 
-const AccessDenied = ({ access }) => {
-  const reason = access?.permissions?.length
-    ? 'Votre compte ne dispose pas de la permission nécessaire pour accéder à cette page.'
-    : 'Votre rôle ne dispose pas des droits nécessaires pour accéder à cette page.';
+const AccessDenied = () => {
+  const reason = 'Votre compte ne dispose pas des permissions nécessaires pour accéder à cette page.';
 
   return (
     <section role="alert" className="cut-frame mx-auto mt-10 max-w-xl p-8 text-center [--frame-bg:var(--surface)]">

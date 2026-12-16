@@ -3,7 +3,7 @@ import PermissionSwitch from './PermissionSwitch';
 import RiskBadge from './RiskBadge';
 import { formatDateTime } from '../../utils/permissions';
 
-export default function PermissionDetailPanel({ permission, roles, matrix, meta, onToggle, onClose }) {
+export default function PermissionDetailPanel({ permission, roles, matrix, meta, canManage = false, onToggle, onClose }) {
   const modified = meta[permission.code];
 
   return (
@@ -46,8 +46,10 @@ export default function PermissionDetailPanel({ permission, roles, matrix, meta,
                 <span className="min-w-0 flex-1 truncate text-[var(--text-soft)]">{r.label}</span>
                 <PermissionSwitch
                   checked={!!matrix[permission.code]?.[r.id]}
-                  disabled={!!r.locked}
-                  title={r.locked ? 'Verrouillé : le Super Admin dispose de toutes les permissions' : undefined}
+                  disabled={!!r.locked || !canManage}
+                  title={r.locked
+                    ? 'Verrouillé : le Super Admin dispose de toutes les permissions'
+                    : canManage ? undefined : 'Permission requise : roles.manage'}
                   label={`${permission.label} — ${r.label}`}
                   onChange={(value) => onToggle(permission.code, r.id, value)}
                 />

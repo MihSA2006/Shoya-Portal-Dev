@@ -3,6 +3,6 @@ export const hasPermission = (user, permission) =>
 
 export const canAccess = (user, access) => {
   if (!access) return true;
-  if (access.roles?.length && !access.roles.includes(user?.role)) return false;
-  return (access.permissions ?? []).every((permission) => hasPermission(user, permission));
+  return Array.isArray(access.permissions)
+    && access.permissions.every((permission) => hasPermission(user, permission));
 };

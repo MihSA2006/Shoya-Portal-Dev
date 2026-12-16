@@ -6,7 +6,8 @@ import ConfirmModal from '../ui/ConfirmModal';
 import TaskColumn from './TaskColumn';
 
 // Drag & drop natif HTML5 : réservé à l'admin avec corbeille de suppression.
-const TaskBoard = ({ tasks, statuses, canDrag = false, onMove, onDelete, onRead }) => {
+const TaskBoard = ({ tasks, statuses, canMove = false, canDelete = false, onMove, onDelete, onRead }) => {
+  const canDrag = canMove || canDelete;
   const [dragId, setDragId] = useState(null);
   const [overStatus, setOverStatus] = useState(null);
   const [isOverTrash, setIsOverTrash] = useState(false);
@@ -21,14 +22,17 @@ const TaskBoard = ({ tasks, statuses, canDrag = false, onMove, onDelete, onRead 
   };
 
   const handleDrop = (statusId, beforeId) => {
-    if (!canDrag) return;
+    if (!canMove) {
+      reset();
+      return;
+    }
     if (dragId) onMove(dragId, statusId, beforeId);
     reset();
   };
 
   const handleTrashDrop = (e) => {
     e.preventDefault();
-    if (!canDrag || !dragId) return;
+    if (!canDelete || !dragId) return;
     const taskToDelete = tasks.find((t) => t.code === dragId || t.key === dragId || t.id === dragId);
     const code = taskToDelete ? (taskToDelete.code || taskToDelete.key) : dragId;
 
@@ -47,6 +51,7 @@ const TaskBoard = ({ tasks, statuses, canDrag = false, onMove, onDelete, onRead 
               tasks={grouped[status.id] || []}
               dragId={dragId}
               canDrag={canDrag}
+              canMove={canMove}
               isOver={dragId !== null && overStatus === status.id}
               onDragOver={setOverStatus}
               onDragLeave={() => setOverStatus(null)}
@@ -59,7 +64,7 @@ const TaskBoard = ({ tasks, statuses, canDrag = false, onMove, onDelete, onRead 
         </div>
       </div>
 
-      {canDrag && dragId && createPortal(
+      {canDelete && dragId && createPortal(
         <div className="task-trash-dropzone">
           <button
             type="button"

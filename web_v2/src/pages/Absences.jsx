@@ -18,10 +18,16 @@ import {
 import { endOfMonth, formatDayLong, startOfMonth, todayISO, weekDays } from '../utils/calendar';
 import { AbsencesSkeleton } from '../components/ui/LoadingSkeleton';
 import useInitialSkeleton from '../hooks/useInitialSkeleton';
+import usePermissions from '../hooks/usePermissions';
 
 const DEFAULT_CALENDAR = { view: 'month', cursor: todayISO(), employee: 'all', type: 'all' };
 
 const Absences = () => {
+  const { can } = usePermissions();
+  const canRequest = can('absences.request');
+  const canCancel = can('absences.cancel');
+  const canReview = can('absences.review');
+  const canExport = can('absences.export');
   const loading = useInitialSkeleton();
   const { user: currentUser } = useAuth();
   const { absences, employees, addAbsence, updateAbsence, decide, removeAbsence } = useAbsences();
@@ -43,14 +49,19 @@ const Absences = () => {
 
   const notify = (message, tone = 'ok') => setNotice({ message, tone });
   const closePanel = useCallback(() => setPanel(null), []);
-  const openCreate = (prefill) => setPanel({ mode: 'create', prefill: { employeeId: currentUser?.id, ...prefill } });
+  const openCreate = (prefill) => {
+    if (canRequest) setPanel({ mode: 'create', prefill: { employeeId: currentUser?.id, ...prefill } });
+  };
   const openDetail = (id, extra) => setPanel({ mode: 'detail', id, ...extra });
-  const selectRange = useCallback((startDate, endDate) => setPanel({ mode: 'create', prefill: { employeeId: currentUser?.id, startDate, endDate } }), [currentUser?.id]);
+  const selectRange = useCallback((startDate, endDate) => {
+    if (canRequest) setPanel({ mode: 'create', prefill: { employeeId: currentUser?.id, startDate, endDate } });
+  }, [canRequest, currentUser?.id]);
 
   if (loading) return <AbsencesSkeleton />;
 
   // ── Actions ──
   const handleCreate = async (values) => {
+    if (!canRequest) return;
     try {
       const created = await addAbsence(values);
       setCalendar((c) => ({ ...c, cursor: values.startDate }));
@@ -62,6 +73,7 @@ const Absences = () => {
   };
 
   const handleEdit = async (id, values) => {
+    if (!canRequest) return;
     try {
       await updateAbsence(id, values);
       notify(`Demande #${id} modifiée.`);
@@ -72,6 +84,7 @@ const Absences = () => {
   };
 
   const handleApprove = async (id) => {
+    if (!canReview) return;
     try {
       await decide(id, 'approved');
       notify(`Demande #${id} approuvée.`);
@@ -81,6 +94,7 @@ const Absences = () => {
   };
 
   const handleReject = async (id, note = '') => {
+    if (!canReview) return;
     try {
       await decide(id, 'rejected', note);
       notify(`Demande #${id} refusée.`);
@@ -90,6 +104,7 @@ const Absences = () => {
   };
 
   const handleDelete = async (id) => {
+    if (!canCancel) return;
     try {
       await removeAbsence(id);
       closePanel();
@@ -106,6 +121,7 @@ const Absences = () => {
 
   // ── Export CSV ──
   const handleExport = (kind, range) => {
+    if (!canExport) return;
     let rows = absences;
     if (kind === 'filtered') rows = requests;
     if (kind === 'range') rows = absences.filter((a) => overlaps(a, range.from, range.to));
@@ -144,15 +160,19 @@ const Absences = () => {
     panelTitle = "Détail de l'absence";
     panelBody = (
       <AbsenceDetail key={`${target.id}-${target.status}-${panel.rejecting ? 'r' : ''}`} absence={target}
-        startRejecting={Boolean(panel.rejecting)} onApprove={handleApprove} onReject={handleReject}
-        onEdit={(id) => setPanel({ mode: 'edit', id })} onDelete={handleDelete} onShowInCalendar={showInCalendar} />
+        startRejecting={Boolean(panel.rejecting)}
+        onApprove={canReview ? handleApprove : undefined}
+        onReject={canReview ? handleReject : undefined}
+        onEdit={canRequest ? (id) => setPanel({ mode: 'edit', id }) : undefined}
+        onDelete={canCancel ? handleDelete : undefined}
+        onShowInCalendar={showInCalendar} />
     );
   } else if (panel?.mode === 'day') {
     panelTitle = formatDayLong(panel.date);
     const dayAbsences = visibleOnCalendar(absences, calendar).filter((a) => overlaps(a, panel.date, panel.date));
     panelBody = (
       <DayAbsences absences={dayAbsences} onOpen={(id) => openDetail(id)}
-        onCreate={() => openCreate({ startDate: panel.date, endDate: panel.date })} />
+        onCreate={canRequest ? () => openCreate({ startDate: panel.date, endDate: panel.date }) : undefined} />
     );
   }
 
@@ -160,7 +180,10 @@ const Absences = () => {
     <div className="page-content-enter space-y-5">
       <div className={`grid items-start gap-5 ${panelBody ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
         <div className="min-w-0 space-y-5">
-          <AbsencesHeader onCreate={() => openCreate()} onExport={handleExport} />
+          <AbsencesHeader
+            onCreate={canRequest ? () => openCreate() : undefined}
+            onExport={canExport ? handleExport : undefined}
+          />
           <AbsenceStats stats={stats} />
 
           <div className={`grid items-start gap-5 ${panelBody ? '' : 'lg:grid-cols-[minmax(0,1fr)_15rem]'}`}>
@@ -183,10 +206,10 @@ const Absences = () => {
               employees={employees}
               onFilter={(key, value) => setFilters((f) => ({ ...f, [key]: value }))}
               onReset={() => setFilters(DEFAULT_REQUEST_FILTERS)}
-              onExport={handleExport}
+              onExport={canExport ? handleExport : undefined}
               onOpen={(id) => openDetail(id)}
-              onApprove={handleApprove}
-              onReject={(id) => openDetail(id, { rejecting: true })}
+              onApprove={canReview ? handleApprove : undefined}
+              onReject={canReview ? (id) => openDetail(id, { rejecting: true }) : undefined}
             />
           </div>
         </div>

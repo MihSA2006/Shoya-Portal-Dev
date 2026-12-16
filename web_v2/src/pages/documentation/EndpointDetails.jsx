@@ -10,8 +10,8 @@ import {
 } from '../../utils/endpointDraft';
 import useEndpointEdit from '../../hooks/useEndpointEdit';
 import useInView from '../../hooks/useInView';
-import { useAuth } from '../../context/authContext';
 import { useEndpoints } from '../../context/endpointsContext';
+import usePermissions from '../../hooks/usePermissions';
 import endpointsApi from '../../api/endpoints.api';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import MarkdownText from '../../components/ui/MarkdownText';
@@ -125,7 +125,13 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
     [project, baseEndpoint]
   );
   const { edit, reset } = useEndpointEdit(project.id, slug);
-  const { user } = useAuth();
+  const { can } = usePermissions();
+  const canEditEndpoint = can('endpoints.update')
+    && can('endpoints.params.update')
+    && can('endpoints.examples.update');
+  const canRestoreEndpoint = can('endpoints.versions.restore');
+  const canSubmitEndpoint = can('endpoints.submit');
+  const canPublishEndpoint = can('endpoints.publish');
   const { refreshEndpoints } = useEndpoints();
 
   const [editing, setEditing] = useState(false);
@@ -201,6 +207,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
   const requestCancel = () => (dirty ? setConfirm('discard') : closeEditor());
 
   const handleSave = async () => {
+    if (!canEditEndpoint) return;
     if (issueCount > 0) {
       setSubmitted(true);
       // Fait défiler jusqu'au premier champ invalide
@@ -249,8 +256,8 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
     }
   };
 
-  const role = String(user?.role?.code ?? user?.role ?? '').toUpperCase();
   const runWorkflowAction = async (action) => {
+    if ((action === 'submit' && !canSubmitEndpoint) || (action === 'publish' && !canPublishEndpoint)) return;
     setWorkflowBusy(true);
     setWorkflowError('');
     setWorkflowMessage('');
@@ -287,17 +294,22 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
               saving={saving}
               saved={savedFlash}
               hasOverride={!!edit}
+              canEdit={canEditEndpoint}
+              canRestore={canRestoreEndpoint}
               onEdit={startEdit}
               onCancel={requestCancel}
               onSave={handleSave}
-              onRestore={() => setConfirm('restore')}
+              onRestore={() => {
+                if (canRestoreEndpoint) setConfirm('restore');
+              }}
             />
           </div>
 
           {!editing && (
             <EndpointReviewActions
               endpoint={baseEndpoint}
-              role={role}
+              canSubmit={canSubmitEndpoint}
+              canPublish={canPublishEndpoint}
               busy={workflowBusy}
               message={workflowMessage}
               error={workflowError}
@@ -373,7 +385,7 @@ function EndpointDetailsView({ project, categories, slug, env, onEnv }) {
           onClose={() => setConfirm(null)}
         />
       )}
-      {confirm === 'restore' && (
+      {confirm === 'restore' && canRestoreEndpoint && (
         <ConfirmModal
           title="Restaurer la version d'origine ?"
           description="Vos modifications enregistrées pour cet endpoint seront supprimées."

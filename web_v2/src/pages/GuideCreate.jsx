@@ -4,9 +4,12 @@ import { useProjects } from '../context/ProjectsContext';
 import GuideList from '../components/guides/GuideList';
 import NewGuideForm from '../components/guides/NewGuideForm';
 import { getGuidePath } from '../utils/documentation';
+import usePermissions from '../hooks/usePermissions';
 
 /** Point d'entrée « Guides » : liste des guides + formulaire (projet, titre) → éditeur Markdown. */
 const GuideCreate = () => {
+  const { can } = usePermissions();
+  const canCreateGuide = can('projects.guides.create');
   const { guides, createGuide, loading } = useGuides();
   const { projects } = useProjects();
   const navigate = useNavigate();
@@ -29,7 +32,7 @@ const GuideCreate = () => {
       </header>
 
       <div className="cut-frame flex min-h-0 flex-1 flex-col overflow-hidden [--frame-bg:var(--surface)]">
-        <NewGuideForm projects={projects} guides={guides} onCreate={create} />
+        {canCreateGuide && <NewGuideForm projects={projects} guides={guides} onCreate={create} />}
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--border)]">
           <GuideList guides={guides} projects={projects} loading={loading} />
         </div>

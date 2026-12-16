@@ -30,7 +30,7 @@ const TH = 'sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)
  * onToggle(code, roleId, value)   onToggleMany(codes, roleId, value)
  */
 export default function PermissionMatrix({
-  groups, roles, matrix, collapsed, onToggleGroup, selectedCode, onSelect, changedCodes, onToggle, onToggleMany,
+  groups, roles, matrix, collapsed, onToggleGroup, selectedCode, onSelect, changedCodes, canManage = false, onToggle, onToggleMany,
 }) {
   return (
     <section className="cut-frame [--frame-bg:var(--surface)]">
@@ -93,8 +93,12 @@ export default function PermissionMatrix({
                       <td key={r.id} className="border-b border-[var(--border)] px-4 py-2.5 text-center">
                         <GroupToggle
                           state={state}
-                          locked={!!r.locked}
-                          label={`${state === 'all' ? 'Retirer' : 'Accorder'} toutes les permissions « ${module.short} » à ${r.label}`}
+                          locked={!!r.locked || !canManage}
+                          label={r.locked
+                            ? `${state === 'all' ? 'Retirer' : 'Accorder'} toutes les permissions « ${module.short} » à ${r.label}`
+                            : canManage
+                              ? `${state === 'all' ? 'Retirer' : 'Accorder'} toutes les permissions « ${module.short} » à ${r.label}`
+                              : 'Permission requise : roles.manage'}
                           onClick={() => onToggleMany(codes, r.id, state !== 'all')}
                         />
                       </td>
@@ -134,8 +138,10 @@ export default function PermissionMatrix({
                             <td key={r.id} className="border-b border-[var(--border)] px-4 py-3 text-center">
                               <PermissionSwitch
                                 checked={!!matrix[p.code]?.[r.id]}
-                                disabled={!!r.locked}
-                                title={r.locked ? 'Verrouillé : le Super Admin dispose de toutes les permissions' : undefined}
+                                disabled={!!r.locked || !canManage}
+                                title={r.locked
+                                  ? 'Verrouillé : le Super Admin dispose de toutes les permissions'
+                                  : canManage ? undefined : 'Permission requise : roles.manage'}
                                 label={`${p.label} — ${r.label}`}
                                 onChange={(value) => onToggle(p.code, r.id, value)}
                               />

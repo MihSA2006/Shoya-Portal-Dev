@@ -10,6 +10,7 @@ import {
   Users,
   Settings,
   Bell,
+  BarChart3,
 } from 'lucide-react';
 
 import Dashboard from '../pages/Dashboard.jsx';
@@ -32,6 +33,7 @@ import AdminAlertThresholds from '../pages/administration/AlertThresholds.jsx';
 import AdminAuditLog from '../pages/administration/AuditLog.jsx';
 import Permissions from '../pages/Permissions.jsx';
 import Notifications from '../pages/Notifications.jsx';
+import Reports from '../pages/Reports.jsx';
 
 const SUFFIX = 'Portal Dev Shoya';
 
@@ -46,6 +48,7 @@ export const PAGES = [
   { path: '/guides', name: 'Guides', title: `Guides | ${SUFFIX}`, icon: BookOpen, element: <GuideCreate />, access: { permissions: ['projects.view'] } },
   { path: '/tasks', name: 'Tâches', title: `Tâches | ${SUFFIX}`, icon: CheckSquare, element: <Tasks />, access: { permissions: ['tasks.view'] } },
   { path: '/absences', name: 'Absences', title: `Absences | ${SUFFIX}`, icon: CalendarOff, element: <Absences />, access: { permissions: ['absences.view'] } },
+  { path: '/reports', name: 'Rapports', title: `Rapports | ${SUFFIX}`, icon: BarChart3, element: <Reports /> },
   { path: '/notifications', name: 'Notifications', title: `Notifications | ${SUFFIX}`, icon: Bell, element: <Notifications /> },
   {
     path: '/administration',
